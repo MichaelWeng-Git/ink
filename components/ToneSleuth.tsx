@@ -290,14 +290,11 @@ export default function ToneSleuth() {
         }}
       >
         <div className="flex items-start justify-between gap-3 mb-4">
-          <div>
-            <div className="text-[10px] uppercase tracking-[0.22em] text-cinnabar-deep font-extrabold mb-0.5">
-              Mò Mò said
-            </div>
-            <div className="text-[11px] text-muted-foreground italic">
-              One pinyin is wrong. Find it.
-            </div>
-          </div>
+          {/* "Mò Mò said" eyebrow + "One pinyin is wrong…" italic both
+              removed per user — useless gray copy, the mascot + Replay
+              button on the right already convey "someone is speaking,
+              tap to hear again". */}
+          <div />
           <div className="relative">
             <InkBuddy
               size={56}

@@ -1034,28 +1034,16 @@ function IntroScreen({ onStart }: { onStart: (idx: number) => void }) {
     <div className="mx-auto max-w-md px-4 py-6 fade-up">
       <div className="mb-3"><BackButton fallbackHref="/game" label="Back" variant="pill" /></div>
 
-      {/* Compact hero — title, glyph, one-line rule */}
+      {/* Hero — seal hanzi alone. Eyebrow + tagline paragraph removed
+          per user "删掉一些没用的". */}
       <div className="text-center mb-5">
-        <div className="text-[10px] uppercase tracking-[0.32em] text-cinnabar-deep font-extrabold mb-1">
-          Ink Rumble · 墨斗
-        </div>
         <div className="font-hanzi text-[72px] leading-none text-cinnabar-deep mb-2" style={{ fontWeight: 600 }}>
           斗
         </div>
-        <p className="text-[13px] text-muted-foreground max-w-xs mx-auto">
-          Drag tiles to chain a sentence answering each foe&apos;s question.
-        </p>
       </div>
 
-      {/* Level list label */}
-      <div className="flex items-baseline justify-between mb-2 px-1">
-        <div className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground font-bold">
-          The journey · 五关
-        </div>
-        <div className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground font-bold">
-          tap to begin
-        </div>
-      </div>
+      {/* The "The journey · 五关" + "tap to begin" labels removed. The
+          level cards stacked below are self-explanatory. */}
 
       {/* Vertical level path — Ratio Rumble style */}
       <ol className="relative space-y-2.5">
@@ -1230,20 +1218,20 @@ function BetweenScreen({ defeated, next, coins, onContinue }: { defeated: Enemy;
   return (
     <div className="mx-auto max-w-md px-5 py-10 fade-up text-center">
       <ConfettiBurst />
-      <div className="text-[10px] uppercase tracking-[0.32em] text-jade-deep font-extrabold mb-2">Defeated · 胜</div>
+      {/* "Defeated · 胜" eyebrow + flavor italic both stripped per
+          user. Seal hanzi + foe-name title is the whole headline. */}
       <div className="font-hanzi text-[110px] leading-none mb-3 spring" style={{ fontWeight: 600, color: acc.deep }}>{defeated.seal}</div>
-      <h2 className="text-2xl font-extrabold tracking-tight mb-1">{defeated.name} falls.</h2>
-      <p className="text-sm text-muted-foreground italic mb-3">{defeated.flavor}</p>
+      <h2 className="text-2xl font-extrabold tracking-tight mb-3">{defeated.name} falls.</h2>
       <div className="inline-flex items-center gap-1.5 rounded-full bg-cinnabar-soft/60 px-3 py-1 text-sm text-cinnabar-deep font-extrabold mb-6">
         <span aria-hidden className="font-hanzi text-base">金</span>+10 · total {coins}
       </div>
       <div className="rounded-3xl bg-surface p-5 mb-6 text-left" style={{ border: "1px solid var(--border)", borderLeft: `4px solid ${nextAcc.base}` }}>
-        <div className="text-[10px] uppercase tracking-[0.28em] font-extrabold mb-1" style={{ color: nextAcc.deep }}>Next foe</div>
+        {/* "Next foe" eyebrow + flavor italic both stripped. The seal
+            chip + name + HP gives all the info needed. */}
         <div className="flex items-center gap-3">
           <div className="grid place-items-center w-12 h-12 rounded-xl font-hanzi shrink-0" style={{ background: nextAcc.soft, color: nextAcc.deep, fontSize: 26, fontWeight: 700 }}>{next.seal}</div>
           <div className="min-w-0 flex-1">
             <div className="text-base font-extrabold tracking-tight">{next.name} <span className="font-hanzi text-sm text-foreground/55 ml-1" style={{ fontWeight: 500 }}>{next.nameZh}</span></div>
-            <div className="text-[11px] text-muted-foreground italic">{next.flavor}</div>
           </div>
           <div className="text-[12px] tabular-nums font-extrabold" style={{ color: nextAcc.deep }}>{next.maxHp} HP</div>
         </div>
@@ -1264,10 +1252,10 @@ function VictoryScreen({ bestCombo, totalDamage, coins, enemiesBeaten }: { bestC
   return (
     <div className="mx-auto max-w-md px-5 py-10 fade-up text-center">
       <ConfettiBurst />
-      <div className="text-[10px] uppercase tracking-[0.32em] text-cinnabar-deep font-extrabold mb-2">Rumble complete · 大胜</div>
+      {/* "Rumble complete · 大胜" eyebrow + "The ink settles…" flavor
+          line stripped. 胜 seal + "All five fall." is enough. */}
       <div className="font-hanzi text-[120px] leading-none text-cinnabar-deep mb-3 spring" style={{ fontWeight: 600 }}>胜</div>
-      <h2 className="text-3xl font-extrabold tracking-tight mb-2">All five fall.</h2>
-      <p className="text-sm text-muted-foreground italic mb-7 max-w-xs mx-auto">The ink settles. The brush rests.</p>
+      <h2 className="text-3xl font-extrabold tracking-tight mb-7">All five fall.</h2>
       <div className="grid grid-cols-4 gap-2 max-w-md mx-auto mb-7">
         <Stat label="Foes" value={String(enemiesBeaten)} sub={`/ ${ENEMIES.length}`} />
         <Stat label="Combo" value={`×${bestCombo}`} sub="best" />
@@ -1286,10 +1274,10 @@ function DefeatScreen({ defeatedBy, bestCombo, totalDamage, onRetry }: { defeate
   const acc = accentVars(defeatedBy.accent);
   return (
     <div className="mx-auto max-w-md px-5 py-10 fade-up text-center">
-      <div className="text-[10px] uppercase tracking-[0.32em] text-cinnabar-deep font-extrabold mb-2">Defeated · 负</div>
+      {/* "Defeated · 负" eyebrow + "The brush ran dry…" flavor line
+          stripped. */}
       <div className="font-hanzi text-[110px] leading-none mb-3" style={{ fontWeight: 600, color: acc.deep }}>{defeatedBy.seal}</div>
-      <h2 className="text-2xl font-extrabold tracking-tight mb-1">{defeatedBy.name} stands.</h2>
-      <p className="text-sm text-muted-foreground italic mb-7 max-w-xs mx-auto">The brush ran dry. Sharpen your sentences and return.</p>
+      <h2 className="text-2xl font-extrabold tracking-tight mb-7">{defeatedBy.name} stands.</h2>
       <div className="grid grid-cols-2 gap-2 max-w-xs mx-auto mb-7">
         <Stat label="Best combo" value={`×${bestCombo}`} sub="streak" />
         <Stat label="Damage" value={String(totalDamage)} sub="total" />

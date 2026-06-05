@@ -325,9 +325,8 @@ function Lobby({
 
       {/* ===== Mode picker ===== */}
       <section className="mb-6">
-        <div className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground font-bold mb-3">
-          Pick a mode
-        </div>
+        {/* "Pick a mode" eyebrow stripped — three big tiles below say
+            it themselves. */}
         <div className="grid grid-cols-3 gap-2">
           {MODES.map((m) => (
             <button
@@ -351,15 +350,11 @@ function Lobby({
                 >
                   {m.seal}
                 </span>
-                <span className="text-[11px] uppercase tracking-[0.18em] font-bold text-muted-foreground">
-                  {m.en}
-                </span>
               </div>
+              {/* Title only — EN secondary label + blurb stripped per
+                  user. Each tile keeps its seal + Chinese name. */}
               <div className="text-sm font-extrabold tracking-tight leading-tight truncate">
                 {m.zh}
-              </div>
-              <div className="text-[10px] text-muted-foreground mt-0.5 truncate">
-                {m.blurb}
               </div>
             </button>
           ))}
@@ -453,15 +448,10 @@ function DuelLeaderboardCard({ myRank }: { myRank: Rank }) {
   return (
     <section className="rounded-3xl border border-border bg-surface p-5 sm:p-6 mb-6">
       <div className="flex items-end justify-between mb-5">
-        <div>
-          <div className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground font-bold mb-1">
-            This week's top 10
-          </div>
-          <h3 className="text-xl font-extrabold tracking-tight">英雄榜</h3>
-        </div>
-        <div className="text-[10px] text-muted-foreground uppercase tracking-[0.18em] font-semibold">
-          Resets · Monday
-        </div>
+        {/* "This week's top 10" eyebrow + "Resets · Monday" hint both
+            stripped per user. The big 英雄榜 title is enough. */}
+        <h3 className="text-xl font-extrabold tracking-tight">英雄榜</h3>
+        <span />
       </div>
 
       <ol className="space-y-1.5">
