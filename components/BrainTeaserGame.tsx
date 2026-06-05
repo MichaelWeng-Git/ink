@@ -124,16 +124,10 @@ export default function BrainTeaserGame() {
           >
             谜
           </div>
-          <div className="text-3xl font-extrabold tracking-tight">
+          <div className="text-4xl font-extrabold tracking-tight">
             {score} / {total}
           </div>
-          <p className="text-sm text-foreground/70 italic">
-            {pct >= 80
-              ? "脑洞大开！You think sideways like a master."
-              : pct >= 50
-                ? "不错。Halfway to riddle-master."
-                : "脑筋急转弯不容易 — try again, the puns get easier."}
-          </p>
+          {/* Italic cheer line stripped — score speaks for itself. */}
           <div className="flex items-center gap-3 mt-4">
             <button
               type="button"
@@ -199,17 +193,11 @@ export default function BrainTeaserGame() {
               "0 12px 30px -10px rgba(80,50,120,0.18), inset 0 0 0 2px var(--plum)",
           }}
         >
-          {/* Tag */}
+          {/* Title only — eyebrow ("脑筋急转弯 · riddle") and italic
+              gray English translation both stripped per user. The big
+              hanzi question carries the screen. */}
           <div
-            className="text-[10px] uppercase tracking-[0.36em] font-extrabold mb-3"
-            style={{ color: "var(--plum-deep)" }}
-          >
-            脑筋急转弯  ·  riddle
-          </div>
-
-          {/* Question hanzi */}
-          <div
-            className="font-hanzi text-2xl sm:text-[28px] leading-relaxed mb-2"
+            className="font-hanzi text-2xl sm:text-[28px] leading-relaxed"
             style={{
               fontWeight: 600,
               fontFamily: "var(--font-hanzi-serif), serif",
@@ -218,12 +206,6 @@ export default function BrainTeaserGame() {
           >
             {q.prompt}
           </div>
-
-          {q.promptEn && (
-            <div className="text-[12px] italic text-muted-foreground leading-snug mb-1">
-              {q.promptEn}
-            </div>
-          )}
 
           {/* Phase-specific bottom strip */}
           {phase === "intro" && (
@@ -243,12 +225,14 @@ export default function BrainTeaserGame() {
           )}
 
           {phase === "think" && (
-            <div className="mt-5 flex flex-col items-center justify-center gap-2">
+            <div className="mt-5 flex items-center justify-center">
+              {/* Number alone — the "think…" label is gone, the giant
+                  countdown digit is self-explanatory. */}
               <div
                 key={tick}
                 className="bt-tick font-hanzi"
                 style={{
-                  fontSize: 56,
+                  fontSize: 72,
                   fontWeight: 700,
                   color: "var(--plum-deep)",
                   fontFamily: "var(--font-hanzi-script), serif",
@@ -256,12 +240,6 @@ export default function BrainTeaserGame() {
                 }}
               >
                 {tick}
-              </div>
-              <div
-                className="text-[10px] uppercase tracking-[0.4em] font-bold"
-                style={{ color: "var(--plum-deep)" }}
-              >
-                think…
               </div>
             </div>
           )}
@@ -341,25 +319,14 @@ export default function BrainTeaserGame() {
                 border: `1px solid ${isCorrect ? "var(--jade)" : "var(--cinnabar)"}`,
               }}
             >
-              <div
-                className="text-[10px] uppercase tracking-[0.36em] font-extrabold mb-1.5"
-                style={{
-                  color: isCorrect ? "var(--jade-deep, #2d6a4f)" : "var(--cinnabar-deep)",
-                }}
-              >
-                {isCorrect ? "答对了！  correct" : "笑点  punchline"}
-              </div>
+              {/* Eyebrow + English translation both stripped per user.
+                  The punchline hanzi explanation is the whole panel. */}
               <div
                 className="font-hanzi text-[15px] leading-relaxed"
                 style={{ fontWeight: 500 }}
               >
                 {q.explanation}
               </div>
-              {q.explanationEn && (
-                <div className="text-[11px] italic text-muted-foreground leading-relaxed mt-2 pt-2 border-t border-border">
-                  {q.explanationEn}
-                </div>
-              )}
             </div>
 
             <div className="mt-auto pt-5">

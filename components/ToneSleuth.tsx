@@ -434,15 +434,12 @@ function IntroScreen({ best, onBegin }: { best: number; onBegin: () => void }) {
           声调侦探
         </div>
         <h1
-          className="text-[28px] font-extrabold tracking-tight mb-3"
+          className="text-[36px] font-extrabold tracking-tight mb-6"
           style={{ letterSpacing: "-0.02em" }}
         >
           Tone Sleuth
         </h1>
-        <p className="text-sm text-white/70 max-w-xs leading-relaxed mb-6">
-          Mò Mò will say a sentence. One pinyin is lying about its tone.
-          Listen close. Tap the culprit.
-        </p>
+        {/* Intro blurb stripped — title alone per user. */}
 
         {/* Best record card */}
         <div

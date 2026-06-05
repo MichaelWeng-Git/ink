@@ -1,0 +1,116 @@
+import { NextRequest, NextResponse } from "next/server";
+import OpenAI from "openai";
+import crypto from "node:crypto";
+import { getSupabaseAdmin } from "@/lib/supabase";
+
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+const VOICE = "alloy" as const; // alloy / shimmer / nova all work for zh-CN
+const MODEL = "gpt-4o-mini-tts";
+const BUCKET = "tts";
+
+function cacheKey(text: string, voice: string): string {
+  return crypto
+    .createHash("sha256")
+    .update(`${voice}:${text}`)
+    .digest("hex")
+    .slice(0, 24);
+}
+
+export async function POST(req: NextRequest) {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "Server is missing OPENAI_API_KEY." },
+      { status: 500 },
+    );
+  }
+
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body.text !== "string") {
+    return NextResponse.json({ error: "Invalid body." }, { status: 400 });
+  }
+
+  const text = String(body.text).trim().slice(0, 400);
+  if (!text) {
+    return NextResponse.json({ error: "Empty text." }, { status: 400 });
+  }
+
+  const voice = String(body.voice ?? VOICE);
+  const key = cacheKey(text, voice);
+  const path = `${voice}/${key}.mp3`;
+
+  const admin = getSupabaseAdmin();
+
+  // 1. Check cache (best-effort — if the "tts" bucket doesn't exist
+  // or Supabase is otherwise unhappy, skip caching and just generate.
+  // Previous version blew up the whole request on a missing bucket.)
+  if (admin) {
+    try {
+      const { data: existing } = await admin.storage
+        .from(BUCKET)
+        .list(voice, { search: `${key}.mp3` });
+      if (existing && existing.some((f) => f.name === `${key}.mp3`)) {
+        const { data } = admin.storage.from(BUCKET).getPublicUrl(path);
+        return NextResponse.json({ url: data.publicUrl, cached: true });
+      }
+    } catch (e) {
+      console.warn("[ink/tts] cache check failed (continuing):", e);
+    }
+  }
+
+  // 2. Generate
+  let buf: Buffer;
+  try {
+    const openai = new OpenAI({ apiKey });
+    const speech = await openai.audio.speech.create({
+      model: MODEL,
+      voice: voice as "alloy",
+      input: text,
+      instructions:
+        "Speak in clear, slow Mandarin Chinese. Warm, calm, female teacher voice.",
+    });
+    buf = Buffer.from(await speech.arrayBuffer());
+  } catch (e) {
+    console.error("[ink/tts] OpenAI TTS failed:", e);
+    return NextResponse.json(
+      {
+        error:
+          e instanceof Error ? e.message : "TTS generation failed",
+      },
+      { status: 502 },
+    );
+  }
+
+  // 3. Cache (best-effort). Supabase upload returns errors in
+  // `.error` rather than throwing — we have to check that explicitly,
+  // otherwise we hand back a public URL pointing at nothing and the
+  // client gets a 400 from Supabase storage.
+  if (admin) {
+    try {
+      const { error: upErr } = await admin.storage
+        .from(BUCKET)
+        .upload(path, buf, {
+          upsert: false,
+          contentType: "audio/mpeg",
+        });
+      if (!upErr) {
+        const { data } = admin.storage.from(BUCKET).getPublicUrl(path);
+        return NextResponse.json({ url: data.publicUrl, cached: false });
+      }
+      console.warn("[ink/tts] storage upload error (falling back to inline):", upErr);
+    } catch (e) {
+      console.warn("[ink/tts] cache upload threw (falling back to inline):", e);
+    }
+  }
+
+  // 4. Inline fallback (no Supabase or upload failed)
+  return new NextResponse(new Uint8Array(buf), {
+    status: 200,
+    headers: {
+      "content-type": "audio/mpeg",
+      "cache-control": "public, max-age=86400",
+    },
+  });
+}

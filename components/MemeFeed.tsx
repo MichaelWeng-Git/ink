@@ -198,20 +198,13 @@ function MemeSlide({
         }}
       >
         <div className="max-w-md mx-auto">
-          {/* Eyebrow — restrained gold so it doesn't fight the stamp */}
+          {/* TITLE ONLY — user wanted the eyebrow ("梗 · slang"), English
+              translation, and italic gray usage line all gone. The term
+              + one quoted meaning is the entire caption. */}
           <div
-            className="text-[10px] uppercase tracking-[0.42em] font-bold mb-3"
-            style={{ color: "rgba(247,196,128,0.72)" }}
-          >
-            梗  ·  slang
-          </div>
-
-          {/* Title — actual pinyin-style serif look, not the big rainbow
-              we had before */}
-          <div
-            className="font-hanzi mb-1"
+            className="font-hanzi mb-2"
             style={{
-              fontSize: card.term.length <= 3 ? 38 : card.term.length <= 8 ? 28 : 22,
+              fontSize: card.term.length <= 3 ? 42 : card.term.length <= 8 ? 30 : 24,
               fontWeight: 800,
               lineHeight: 1.1,
               letterSpacing: "-0.01em",
@@ -220,17 +213,8 @@ function MemeSlide({
           >
             {card.term}
           </div>
-          {card.meaningEn && (
-            <div
-              className="text-[11px] italic leading-snug mb-3"
-              style={{ color: "rgba(255,255,255,0.5)" }}
-            >
-              {card.meaningEn}
-            </div>
-          )}
 
-          {/* Plain-language meaning — no rounded card wrapper, just a
-              left-bar quote. Reads as caption, not a quiz card. */}
+          {/* Plain-language meaning — no eyebrow, no English subtitle */}
           <div
             className="font-hanzi text-[15px] leading-relaxed pl-3"
             style={{
@@ -242,35 +226,22 @@ function MemeSlide({
             {card.meaning}
           </div>
 
-          {/* Usage / origin — smaller, italic, muted. Hidden if it's the
-              same as the meaning, which can happen for shorter entries. */}
-          {card.example && card.example !== card.meaning && (
-            <div
-              className="font-hanzi text-[12.5px] leading-relaxed mt-3 pl-3"
-              style={{ color: "rgba(255,255,255,0.65)" }}
-            >
-              {card.example}
-            </div>
-          )}
-
           {/* Footer row — swipe hint OR completion CTA */}
           <div className="mt-5 flex items-center justify-between">
             {!isLast ? (
-              <div
-                className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.34em] font-bold"
-                style={{ color: "rgba(255,255,255,0.35)" }}
+              // Lone arrow — text label dropped. The motion telegraphs
+              // direction; no copy needed.
+              <span
+                aria-hidden
+                className="text-[16px] font-bold"
+                style={{
+                  color: "rgba(255,255,255,0.32)",
+                  display: "inline-block",
+                  animation: "memeBob 1.6s ease-in-out infinite",
+                }}
               >
-                <span
-                  aria-hidden
-                  style={{
-                    display: "inline-block",
-                    animation: "memeBob 1.6s ease-in-out infinite",
-                  }}
-                >
-                  ↑
-                </span>
-                swipe up
-              </div>
+                ↑
+              </span>
             ) : (
               <Link
                 href="/game"

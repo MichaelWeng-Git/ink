@@ -1,0 +1,267 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { Camera, Loader2, RefreshCw } from "lucide-react";
+import { splitPinyin, toneColor } from "@/lib/pinyin";
+import { speak } from "@/lib/speak";
+import { hapticTap, hapticSuccess, hapticError } from "@/lib/haptic";
+import { recordLens } from "@/lib/lens-history";
+import Image from "next/image";
+
+type Result = {
+  hanzi: string;
+  pinyin: string;
+  en: string;
+  example: { hanzi: string; pinyin: string; en: string };
+};
+
+/**
+ * Lens — camera-driven Chinese vocab. Uses the system camera (via
+ * <input type="file" capture="environment">) instead of MediaStream
+ * because iOS Safari + PWA standalone are notoriously bad about
+ * surfacing a clean live camera preview. The file-input route gets
+ * the OS-native camera UI for free — much smoother UX.
+ *
+ * Flow:
+ *   1. Tap shutter → OS camera opens
+ *   2. User takes photo → blob comes back to us
+ *   3. Upload to /api/identify (OpenAI GPT-4o-mini vision)
+ *   4. Render result card with audio + retry buttons
+ */
+export default function LensCamera() {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [result, setResult] = useState<Result | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const openCamera = () => {
+    hapticTap();
+    fileRef.current?.click();
+  };
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setResult(null);
+    setPreview(URL.createObjectURL(file));
+    setLoading(true);
+    try {
+      const form = new FormData();
+      form.append("image", file);
+      const res = await fetch("/api/identify", { method: "POST", body: form });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as Result;
+      hapticSuccess();
+      setResult(data);
+      // Save to history (localStorage) so it shows up under Profile.
+      recordLens({
+        hanzi: data.hanzi,
+        pinyin: data.pinyin,
+        en: data.en,
+      });
+      // Auto-play the pronunciation
+      setTimeout(() => speak(data.hanzi), 200);
+    } catch (err) {
+      hapticError();
+      setError(err instanceof Error ? err.message : "Couldn't identify");
+    } finally {
+      setLoading(false);
+      // Reset input so user can retake the same image type if needed
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  const reset = () => {
+    setPreview(null);
+    setResult(null);
+    setError(null);
+  };
+
+  return (
+    <div>
+      {/* Hidden file input — always present, triggered by buttons. */}
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        onChange={onFile}
+        className="hidden"
+      />
+
+      {/* IDLE state — big shutter button */}
+      {!preview && !loading && !result && (
+        <div className="text-center py-10">
+          <button
+            type="button"
+            onClick={openCamera}
+            className="press inline-flex items-center justify-center gap-2 h-14 px-8 rounded-full text-white text-base font-extrabold tracking-tight"
+            style={{
+              background: "var(--cinnabar)",
+              boxShadow: "0 5px 0 var(--cinnabar-deep)",
+            }}
+          >
+            <Camera className="w-5 h-5" aria-hidden /> Take a photo
+          </button>
+          <p className="text-xs text-muted-foreground mt-3">
+            Or upload one from your library
+          </p>
+        </div>
+      )}
+
+      {/* LOADING / PREVIEW state */}
+      {(preview || loading) && (
+        <div className="space-y-4">
+          {preview && (
+            <div
+              className="relative w-full overflow-hidden rounded-3xl"
+              style={{
+                aspectRatio: "4 / 3",
+                border: "1px solid var(--border)",
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={preview}
+                alt="Your photo"
+                className="w-full h-full object-cover"
+              />
+              {loading && (
+                <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm grid place-items-center">
+                  <div className="bg-surface rounded-full px-4 py-2 flex items-center gap-2 text-sm font-bold">
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
+                    Reading…
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {result && (
+            <ResultCard result={result} />
+          )}
+
+          {error && (
+            <div
+              className="rounded-2xl p-4 text-sm font-bold text-center"
+              style={{
+                background: "var(--cinnabar-soft)",
+                color: "var(--cinnabar-deep)",
+                border: "1px solid var(--cinnabar)",
+              }}
+            >
+              {error}
+            </div>
+          )}
+
+          {!loading && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={reset}
+                className="press h-12 rounded-full bg-background text-sm font-bold"
+                style={{ border: "2px solid var(--border)" }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={openCamera}
+                className="press h-12 rounded-full text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5"
+                style={{
+                  background: "var(--cinnabar)",
+                  boxShadow: "0 5px 0 var(--cinnabar-deep)",
+                }}
+              >
+                <RefreshCw className="w-4 h-4" aria-hidden /> Another
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ResultCard({ result }: { result: Result }) {
+  const wordTones = splitPinyin(result.pinyin);
+  const exTones = splitPinyin(result.example.pinyin);
+  return (
+    <div
+      className="rounded-3xl p-5 bg-surface"
+      style={{ border: "1px solid var(--border)" }}
+    >
+      <button
+        type="button"
+        onClick={() => speak(result.hanzi)}
+        className="press text-left w-full"
+        aria-label="Play pronunciation"
+      >
+        <div
+          className="font-hanzi text-5xl leading-none mb-2"
+          style={{ fontWeight: 500 }}
+        >
+          {result.hanzi}
+        </div>
+        <div className="text-lg mb-1">
+          {wordTones.map((p, i) => (
+            <span
+              key={i}
+              style={{ color: toneColor(p.tone) }}
+              className="font-medium"
+            >
+              {p.syllable}
+              {i < wordTones.length - 1 ? " " : ""}
+            </span>
+          ))}
+        </div>
+        <div className="text-sm text-muted-foreground">{result.en}</div>
+      </button>
+
+      {result.example.hanzi && (
+        <div
+          className="mt-4 pt-4"
+          style={{ borderTop: "1px dashed var(--border)" }}
+        >
+          <div className="text-[10px] uppercase tracking-[0.22em] font-bold text-muted-foreground mb-2">
+            Example
+          </div>
+          <button
+            type="button"
+            onClick={() => speak(result.example.hanzi)}
+            className="press text-left w-full"
+            aria-label="Play example"
+          >
+            <div className="font-hanzi text-xl leading-snug mb-1.5">
+              {result.example.hanzi}
+            </div>
+            <div className="text-sm mb-0.5">
+              {exTones.map((p, i) => (
+                <span
+                  key={i}
+                  style={{ color: toneColor(p.tone) }}
+                  className="font-medium"
+                >
+                  {p.syllable}
+                  {i < exTones.length - 1 ? " " : ""}
+                </span>
+              ))}
+            </div>
+            <div className="text-xs text-muted-foreground">
+              {result.example.en}
+            </div>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Defensive: keep Image import used so eslint doesn't error if we
+// later swap the <img> for next/image.
+export const _typeKeepalive: typeof Image | undefined = undefined;

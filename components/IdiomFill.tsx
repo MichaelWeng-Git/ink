@@ -143,14 +143,9 @@ export default function IdiomFill() {
           }}
         />
 
-        <div className="text-center mb-6">
-          <div
-            className="font-hanzi text-[11px] tracking-[0.4em] font-bold"
-            style={{ color: "var(--cinnabar-deep)" }}
-          >
-            {label.zh}  ·  填空
-          </div>
-        </div>
+        {/* Eyebrow ("成语 · 填空") removed per user — no gray subtitle
+            chrome, the blank-row IS the prompt. */}
+        <div className="mb-4" />
 
         <div className="flex flex-wrap justify-center items-center gap-2 sm:gap-3 mb-4">
           {puzzle.display.map((ch, i) => {
@@ -187,7 +182,8 @@ export default function IdiomFill() {
           })}
         </div>
 
-        {/* Reveal panel — pinyin, English, "context" line from note */}
+        {/* Reveal panel — only pinyin + English. The "note" cultural
+            blurb is dropped to honour the no-subtitles rule. */}
         {stage === "revealed" && (
           <div className="text-center mt-5 fade-in space-y-1">
             <p
@@ -202,19 +198,6 @@ export default function IdiomFill() {
             >
               「{puzzle.source.english}」
             </p>
-            {puzzle.source.note && (
-              <p
-                className="text-[12px] pt-2 mt-2 inline-block"
-                style={{
-                  color: "rgba(28,26,23,0.6)",
-                  borderTop: "1px solid rgba(168,118,40,0.25)",
-                  maxWidth: 320,
-                  lineHeight: 1.55,
-                }}
-              >
-                {puzzle.source.note}
-              </p>
-            )}
           </div>
         )}
       </section>

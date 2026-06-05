@@ -1,0 +1,458 @@
+// Classic Chinese children's stories, adapted to HSK 1-2 vocabulary.
+// Same content delights kids AND gives adult beginners their first real reading.
+
+import type { Token } from "@/lib/readers";
+
+export type Paragraph = { tokens: Token[]; translation: string };
+
+export type Story = {
+  id: string;
+  title: string;
+  chineseTitle: string;
+  hsk: 1 | 2 | 3;
+  blurb: string;
+  moral: string; // one-line takeaway
+  illustration: "jar" | "crow" | "wolf" | "tortoise" | "horse";
+  paragraphs: Paragraph[];
+};
+
+const w = (hanzi: string, pinyin: string, english: string): Token => ({
+  kind: "word",
+  hanzi,
+  pinyin,
+  english,
+});
+const p = (text: string): Token => ({ kind: "punct", text });
+
+export const stories: Story[] = [
+  {
+    id: "tortoise-hare",
+    title: "The Tortoise and the Hare",
+    chineseTitle: "龟兔赛跑",
+    hsk: 2,
+    blurb: "Slow and steady wins the race.",
+    moral: "慢就是快 — slow is fast.",
+    illustration: "tortoise",
+    paragraphs: [
+      {
+        tokens: [
+          w("兔子", "tù zi", "rabbit"),
+          w("跑", "pǎo", "to run"),
+          w("得", "de", "(degree particle)"),
+          w("很", "hěn", "very"),
+          w("快", "kuài", "fast"),
+          p("。"),
+          w("乌龟", "wū guī", "tortoise"),
+          w("跑", "pǎo", "to run"),
+          w("得", "de", ""),
+          w("很", "hěn", "very"),
+          w("慢", "màn", "slow"),
+          p("。"),
+        ],
+        translation: "The rabbit runs very fast. The tortoise runs very slow.",
+      },
+      {
+        tokens: [
+          w("一", "yī", "one"),
+          w("天", "tiān", "day"),
+          p("，"),
+          w("他们", "tā men", "they"),
+          w("赛跑", "sài pǎo", "race"),
+          p("。"),
+          w("兔子", "tù zi", "rabbit"),
+          w("说", "shuō", "to say"),
+          p("："),
+          p("「"),
+          w("我", "wǒ", "I"),
+          w("一定", "yí dìng", "surely"),
+          w("赢", "yíng", "to win"),
+          p("。」"),
+        ],
+        translation:
+          "One day, they had a race. The rabbit said: 'I'll definitely win.'",
+      },
+      {
+        tokens: [
+          w("兔子", "tù zi", "rabbit"),
+          w("跑", "pǎo", "to run"),
+          w("得", "de", ""),
+          w("太", "tài", "too"),
+          w("快", "kuài", "fast"),
+          p("。"),
+          w("他", "tā", "he"),
+          w("想", "xiǎng", "to think"),
+          p("："),
+          p("「"),
+          w("我", "wǒ", "I"),
+          w("休息", "xiū xi", "rest"),
+          w("一下", "yí xià", "a moment"),
+          p("。」"),
+        ],
+        translation:
+          "The rabbit ran too fast. He thought: 'I'll rest for a moment.'",
+      },
+      {
+        tokens: [
+          w("兔子", "tù zi", "rabbit"),
+          w("睡觉", "shuì jiào", "to sleep"),
+          w("了", "le", ""),
+          p("。"),
+          w("乌龟", "wū guī", "tortoise"),
+          w("一直", "yì zhí", "the whole way"),
+          w("走", "zǒu", "to walk"),
+          p("，"),
+          w("不", "bù", "not"),
+          w("停", "tíng", "to stop"),
+          p("。"),
+        ],
+        translation:
+          "The rabbit fell asleep. The tortoise kept walking, never stopping.",
+      },
+      {
+        tokens: [
+          w("乌龟", "wū guī", "tortoise"),
+          w("赢", "yíng", "to win"),
+          w("了", "le", ""),
+          p("。"),
+          w("兔子", "tù zi", "rabbit"),
+          w("醒", "xǐng", "to wake"),
+          w("了", "le", ""),
+          p("，"),
+          w("已经", "yǐ jīng", "already"),
+          w("太", "tài", "too"),
+          w("晚", "wǎn", "late"),
+          w("了", "le", ""),
+          p("。"),
+        ],
+        translation:
+          "The tortoise won. The rabbit woke up — it was already too late.",
+      },
+    ],
+  },
+  {
+    id: "crow-water",
+    title: "The Clever Crow",
+    chineseTitle: "乌鸦喝水",
+    hsk: 2,
+    blurb: "How a thirsty crow used pebbles to get a drink.",
+    moral: "聪明比力气更管用 — wits beat strength.",
+    illustration: "crow",
+    paragraphs: [
+      {
+        tokens: [
+          w("一只", "yì zhī", "one (animal)"),
+          w("乌鸦", "wū yā", "crow"),
+          w("很", "hěn", "very"),
+          w("渴", "kě", "thirsty"),
+          p("，"),
+          w("到处", "dào chù", "everywhere"),
+          w("找", "zhǎo", "to look for"),
+          w("水", "shuǐ", "water"),
+          p("。"),
+        ],
+        translation: "A crow was very thirsty and looked everywhere for water.",
+      },
+      {
+        tokens: [
+          w("他", "tā", "he"),
+          w("看见", "kàn jiàn", "to see"),
+          w("一个", "yí gè", "a"),
+          w("瓶子", "píng zi", "bottle"),
+          p("。"),
+          w("瓶子", "píng zi", "bottle"),
+          w("里", "lǐ", "inside"),
+          w("有", "yǒu", "has"),
+          w("水", "shuǐ", "water"),
+          p("，"),
+          w("可是", "kě shì", "but"),
+          w("不", "bù", "not"),
+          w("多", "duō", "much"),
+          p("。"),
+        ],
+        translation:
+          "He saw a bottle. There was water inside, but not very much.",
+      },
+      {
+        tokens: [
+          w("乌鸦", "wū yā", "crow"),
+          w("喝", "hē", "to drink"),
+          w("不", "bù", "not"),
+          w("到", "dào", "(able to)"),
+          w("水", "shuǐ", "water"),
+          p("。"),
+          w("他", "tā", "he"),
+          w("想", "xiǎng", "to think"),
+          w("了", "le", ""),
+          w("想", "xiǎng", "to think"),
+          p("。"),
+        ],
+        translation: "The crow couldn't reach the water. He thought and thought.",
+      },
+      {
+        tokens: [
+          w("乌鸦", "wū yā", "crow"),
+          w("一", "yì", "one"),
+          w("个", "ge", "(measure)"),
+          w("一", "yì", "one"),
+          w("个", "ge", ""),
+          w("地", "de", "(adverbial)"),
+          w("放", "fàng", "to put"),
+          w("石头", "shí tou", "stone"),
+          w("进", "jìn", "into"),
+          w("瓶子", "píng zi", "bottle"),
+          p("。"),
+        ],
+        translation: "One by one, the crow put stones into the bottle.",
+      },
+      {
+        tokens: [
+          w("水", "shuǐ", "water"),
+          w("慢慢", "màn man", "slowly"),
+          w("升", "shēng", "to rise"),
+          w("上来", "shàng lái", "up"),
+          p("，"),
+          w("乌鸦", "wū yā", "crow"),
+          w("喝", "hē", "to drink"),
+          w("到", "dào", "got to"),
+          w("水", "shuǐ", "water"),
+          w("了", "le", ""),
+          p("。"),
+        ],
+        translation: "The water slowly rose, and the crow drank.",
+      },
+    ],
+  },
+  {
+    id: "wolf-cry",
+    title: "The Boy Who Cried Wolf",
+    chineseTitle: "狼来了",
+    hsk: 2,
+    blurb: "A shepherd boy learns the cost of lying.",
+    moral: "说谎会失去信任 — lying costs trust.",
+    illustration: "wolf",
+    paragraphs: [
+      {
+        tokens: [
+          w("一个", "yí gè", "a"),
+          w("小孩", "xiǎo hái", "child"),
+          w("在", "zài", "at"),
+          w("山上", "shān shàng", "on the hill"),
+          w("看", "kàn", "watch"),
+          w("羊", "yáng", "sheep"),
+          p("。"),
+          w("他", "tā", "he"),
+          w("觉得", "jué de", "feel"),
+          w("很", "hěn", "very"),
+          w("无聊", "wú liáo", "bored"),
+          p("。"),
+        ],
+        translation:
+          "A boy watched sheep on a hill. He felt very bored.",
+      },
+      {
+        tokens: [
+          w("他", "tā", "he"),
+          w("大", "dà", "loud"),
+          w("叫", "jiào", "shout"),
+          p("："),
+          p("「"),
+          w("狼", "láng", "wolf"),
+          w("来", "lái", "come"),
+          w("了", "le", ""),
+          p("！狼"),
+          w("来", "lái", "come"),
+          w("了", "le", ""),
+          p("！」"),
+        ],
+        translation: "He shouted: 'Wolf! A wolf is coming!'",
+      },
+      {
+        tokens: [
+          w("村", "cūn", "village"),
+          w("里", "lǐ", "in"),
+          w("的", "de", "(particle)"),
+          w("人", "rén", "people"),
+          w("跑", "pǎo", "run"),
+          w("上山", "shàng shān", "up the hill"),
+          p("。"),
+          w("可是", "kě shì", "but"),
+          w("没有", "méi yǒu", "no"),
+          w("狼", "láng", "wolf"),
+          p("。"),
+          w("小孩", "xiǎo hái", "child"),
+          w("笑", "xiào", "laugh"),
+          w("了", "le", ""),
+          p("。"),
+        ],
+        translation:
+          "Villagers ran up the hill. But there was no wolf. The boy laughed.",
+      },
+      {
+        tokens: [
+          w("第二天", "dì èr tiān", "the next day"),
+          p("，"),
+          w("他", "tā", "he"),
+          w("又", "yòu", "again"),
+          w("大", "dà", "loud"),
+          w("叫", "jiào", "shout"),
+          p("。"),
+          w("人们", "rén men", "people"),
+          w("又", "yòu", "again"),
+          w("来", "lái", "come"),
+          w("了", "le", ""),
+          p("，"),
+          w("还是", "hái shì", "still"),
+          w("没", "méi", "no"),
+          w("狼", "láng", "wolf"),
+          p("。"),
+        ],
+        translation:
+          "The next day, he shouted again. People came again — still no wolf.",
+      },
+      {
+        tokens: [
+          w("第三天", "dì sān tiān", "the third day"),
+          p("，"),
+          w("狼", "láng", "wolf"),
+          w("真的", "zhēn de", "really"),
+          w("来", "lái", "came"),
+          w("了", "le", ""),
+          p("！"),
+          w("小孩", "xiǎo hái", "child"),
+          w("叫", "jiào", "shout"),
+          p("，"),
+          w("可是", "kě shì", "but"),
+          w("没有人", "méi yǒu rén", "no one"),
+          w("来", "lái", "came"),
+          p("。"),
+        ],
+        translation:
+          "The third day, a wolf really came! The boy shouted, but no one came.",
+      },
+    ],
+  },
+  {
+    id: "horse-river",
+    title: "Little Horse Crosses the River",
+    chineseTitle: "小马过河",
+    hsk: 2,
+    blurb: "A young horse learns to find out for himself.",
+    moral: "自己试一下才知道 — try it yourself to know.",
+    illustration: "horse",
+    paragraphs: [
+      {
+        tokens: [
+          w("小马", "xiǎo mǎ", "little horse"),
+          w("要", "yào", "must"),
+          w("过", "guò", "cross"),
+          w("河", "hé", "river"),
+          p("。"),
+          w("他", "tā", "he"),
+          w("问", "wèn", "ask"),
+          w("牛", "niú", "cow"),
+          p("："),
+          p("「"),
+          w("水", "shuǐ", "water"),
+          w("深", "shēn", "deep"),
+          w("吗", "ma", "?"),
+          p("？」"),
+        ],
+        translation:
+          "Little Horse needed to cross a river. He asked Cow: 'Is the water deep?'",
+      },
+      {
+        tokens: [
+          w("牛", "niú", "cow"),
+          w("说", "shuō", "said"),
+          p("："),
+          p("「"),
+          w("不", "bù", "not"),
+          w("深", "shēn", "deep"),
+          p("，"),
+          w("很", "hěn", "very"),
+          w("浅", "qiǎn", "shallow"),
+          p("。」"),
+          w("小松鼠", "xiǎo sōng shǔ", "little squirrel"),
+          w("说", "shuō", "said"),
+          p("："),
+          p("「"),
+          w("很", "hěn", "very"),
+          w("深", "shēn", "deep"),
+          p("！"),
+          w("我", "wǒ", "I"),
+          w("的", "de", "(particle)"),
+          w("朋友", "péng you", "friend"),
+          w("掉", "diào", "fell"),
+          w("进去", "jìn qù", "in"),
+          w("了", "le", ""),
+          p("。」"),
+        ],
+        translation:
+          "Cow said: 'Not deep, very shallow.' Squirrel said: 'Very deep! My friend fell in.'",
+      },
+      {
+        tokens: [
+          w("小马", "xiǎo mǎ", "little horse"),
+          w("不", "bù", "not"),
+          w("知道", "zhī dào", "know"),
+          w("听", "tīng", "listen to"),
+          w("谁", "shéi", "who"),
+          p("的"),
+          p("。"),
+          w("他", "tā", "he"),
+          w("回家", "huí jiā", "go home"),
+          w("问", "wèn", "ask"),
+          w("妈妈", "mā ma", "mom"),
+          p("。"),
+        ],
+        translation:
+          "Little Horse didn't know whom to believe. He went home and asked Mom.",
+      },
+      {
+        tokens: [
+          w("妈妈", "mā ma", "mom"),
+          w("说", "shuō", "said"),
+          p("："),
+          p("「"),
+          w("你", "nǐ", "you"),
+          w("自己", "zì jǐ", "yourself"),
+          w("试", "shì", "try"),
+          w("一下", "yí xià", "once"),
+          w("不", "bù", "wouldn't"),
+          w("就", "jiù", "(emphasis)"),
+          w("知道", "zhī dào", "know"),
+          w("了", "le", ""),
+          w("吗", "ma", "?"),
+          p("？」"),
+        ],
+        translation:
+          "Mom said: 'Wouldn't you know if you tried it yourself?'",
+      },
+      {
+        tokens: [
+          w("小马", "xiǎo mǎ", "little horse"),
+          w("慢慢", "màn man", "slowly"),
+          w("过", "guò", "crossed"),
+          w("河", "hé", "river"),
+          p("。"),
+          w("水", "shuǐ", "water"),
+          w("不", "bù", "not"),
+          w("太", "tài", "too"),
+          w("深", "shēn", "deep"),
+          p("，"),
+          w("也", "yě", "also"),
+          w("不", "bù", "not"),
+          w("太", "tài", "too"),
+          w("浅", "qiǎn", "shallow"),
+          p("。"),
+        ],
+        translation:
+          "Little Horse slowly crossed the river. The water was not too deep, not too shallow.",
+      },
+    ],
+  },
+];
+
+export function getStory(id: string) {
+  return stories.find((s) => s.id === id);
+}

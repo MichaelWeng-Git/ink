@@ -1,26 +1,842 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Warm cream chassis — like rice paper, but lighter and more inviting */
+  --background: #f5efde;
+  --surface: #ffffff;
+  --foreground: #2a2942;
+  --muted: #f1ece1;
+  --muted-foreground: #6a6885;
+  --border: #e6dfce;
+  --input: #e6dfce;
+  --ring: #2a2942;
+
+  /* Friendly Chinese palette — no red dominance, warm honey-teal-jade lead */
+  --cinnabar: #e89a3c; /* honey — was 朱砂 red, now warm gold */
+  --cinnabar-soft: #ffeccc;
+  --cinnabar-deep: #b87422;
+
+  --jade: #1fb37b; /* 翠 — success, correct */
+  --jade-soft: #ccf0de;
+  --jade-deep: #16855a;
+
+  --apricot: #f5b13a; /* 杏 — highlight, gold */
+  --apricot-soft: #ffeac4;
+  --apricot-deep: #c98a18;
+
+  --sky: #3da3d6; /* 黛 — info, calm */
+  --sky-soft: #cfe6f3;
+  --sky-deep: #1f78a8;
+
+  --plum: #b066d4; /* 紫 — accent variation */
+  --plum-soft: #efdcfa;
+  --plum-deep: #7e3da6;
+
+  /* 墨蓝 (ink-blue) — the primary "Learn" tab color. Deep, premium, matches
+     the brand name. Replaced the earlier mint/breeze, which felt cartoony.
+     Variable name kept for backwards-compat. */
+  --breeze: #2e3b6e;
+  --breeze-soft: #e3e7f1;
+  --breeze-deep: #1d2750;
+
+  /* Extended HSK 6-9 palette */
+  --rose: #db5c8a; /* 妃 — HSK 6 */
+  --rose-soft: #f9d6e2;
+  --rose-deep: #a93860;
+
+  --ocean: #2a8a8a; /* 青 — HSK 7 (teal) */
+  --ocean-soft: #cce8e8;
+  --ocean-deep: #186969;
+
+  --forest: #4a7a3a; /* 苍 — HSK 8 (deep green) */
+  --forest-soft: #d8e6cf;
+  --forest-deep: #2e5424;
+
+  --bronze: #a67434; /* 古铜 — HSK 9 (mastery) */
+  --bronze-soft: #ecdbbf;
+  --bronze-deep: #6e4a1f;
+
+  /* Tones — keep colorful */
+  --tone-1: #4a90b8; /* sky / flat */
+  --tone-2: #3aa676; /* jade / rising */
+  --tone-3: #e6a73c; /* apricot / dipping */
+  --tone-4: #d94a3d; /* cinnabar / falling */
+  --tone-5: #807968; /* muted / neutral */
+
+  /* Compatibility */
+  --primary: var(--cinnabar);
+  --primary-foreground: #ffffff;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --ink: var(--foreground);
+}
+
+html.dark {
+  /* Paper-night — deep warm indigo, not black */
+  --background: #1d1f2e;
+  --surface: #262838;
+  --foreground: #f0ecdc;
+  --muted: #2a2c3c;
+  --muted-foreground: #a8a4b8;
+  --border: #383a4c;
+  --input: #383a4c;
+  --ring: #f0ecdc;
+
+  --cinnabar: #f4b46a; /* honey-light on dark */
+  --cinnabar-soft: #2e2618;
+  --cinnabar-deep: #ffcd8a;
+
+  --jade: #5cc491;
+  --jade-soft: #102019;
+  --jade-deep: #7ad3a8;
+
+  --apricot: #f3bd5c;
+  --apricot-soft: #221a0c;
+  --apricot-deep: #ffd285;
+
+  --sky: #6cb0d4;
+  --sky-soft: #0f1a22;
+  --sky-deep: #8bc6e3;
+
+  --plum: #c79ddd;
+  --plum-soft: #1d1426;
+  --plum-deep: #d8b3e8;
+
+  /* Ink-blue on paper-night — lighter so it reads on dark bg */
+  --breeze: #8aa1d2;
+  --breeze-soft: #1a2038;
+  --breeze-deep: #b5c4e8;
+
+  --rose: #e8889e;
+  --rose-soft: #2a1620;
+  --rose-deep: #ffa3b8;
+
+  --ocean: #5cb5b5;
+  --ocean-soft: #0f1f1f;
+  --ocean-deep: #7fcaca;
+
+  --forest: #7eaa72;
+  --forest-soft: #14201a;
+  --forest-deep: #9bbf90;
+
+  --bronze: #d4a062;
+  --bronze-soft: #221912;
+  --bronze-deep: #ecbc80;
+
+  --tone-1: #6cb0d4;
+  --tone-2: #5cc491;
+  --tone-3: #f3bd5c;
+  --tone-4: #ff6f5e;
+  --tone-5: #999185;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-ink: var(--ink);
+
+  --color-cinnabar: var(--cinnabar);
+  --color-cinnabar-soft: var(--cinnabar-soft);
+  --color-cinnabar-deep: var(--cinnabar-deep);
+  --color-jade: var(--jade);
+  --color-jade-soft: var(--jade-soft);
+  --color-jade-deep: var(--jade-deep);
+  --color-apricot: var(--apricot);
+  --color-apricot-soft: var(--apricot-soft);
+  --color-apricot-deep: var(--apricot-deep);
+  --color-sky: var(--sky);
+  --color-sky-soft: var(--sky-soft);
+  --color-sky-deep: var(--sky-deep);
+  --color-plum: var(--plum);
+  --color-plum-soft: var(--plum-soft);
+  --color-plum-deep: var(--plum-deep);
+  --color-breeze: var(--breeze);
+  --color-breeze-soft: var(--breeze-soft);
+  --color-breeze-deep: var(--breeze-deep);
+  --color-rose: var(--rose);
+  --color-rose-soft: var(--rose-soft);
+  --color-rose-deep: var(--rose-deep);
+  --color-ocean: var(--ocean);
+  --color-ocean-soft: var(--ocean-soft);
+  --color-ocean-deep: var(--ocean-deep);
+  --color-forest: var(--forest);
+  --color-forest-soft: var(--forest-soft);
+  --color-forest-deep: var(--forest-deep);
+  --color-bronze: var(--bronze);
+  --color-bronze-soft: var(--bronze-soft);
+  --color-bronze-deep: var(--bronze-deep);
+
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-hanzi: var(--font-hanzi);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ─────────────────────────────────────────────────────────────────
+   Ma Shan Zheng — local @font-face.
+   v3: `font-display: swap`. v2 used `block` which gave a 3s INVISIBLE
+   window during cold load — user caught the gap: "刚进入 App 时，
+   有时候那个'墨'字居然没有出现". With swap, the 墨 character is
+   immediately rendered in the next-available font (PingFang SC /
+   Kaiti SC on iOS, STKaiti on Mac) and gets seamlessly upgraded to
+   Ma Shan Zheng once the local TTF finishes downloading. A character
+   is ALWAYS visible — that's the priority.
+   ───────────────────────────────────────────────────────────────── */
+@font-face {
+  font-family: "MaShanZheng";
+  src: url("/fonts/MaShanZheng-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Map --font-hanzi-script to our local font so any code referencing
+   that variable (LoginCard's redirect overlay, splash, /login page,
+   brand-sheet SVGs) gets the correct calligraphic 墨 immediately. */
+:root {
+  --font-hanzi-script: "MaShanZheng";
 }
 
 body {
-  background: var(--background);
+  /* Paper as a *space*, not a flat color. Three stacked gradients build depth:
+     1. warm sunbeam from top-center (the light source)
+     2. soft cool shadow at bottom corners (the room behind the desk)
+     3. faint ink-puddle ambient under the content column
+     Each one alone is barely visible — together they make the page feel lit. */
+  background:
+    radial-gradient(
+      ellipse 70% 45% at 50% -5%,
+      color-mix(in oklab, var(--background) 55%, white) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 90% 60% at 50% 110%,
+      color-mix(in oklab, var(--background) 80%, var(--foreground) 6%) 0%,
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 40% 80% at 55% 50%,
+      color-mix(in oklab, var(--background) 90%, var(--apricot) 4%) 0%,
+      transparent 70%
+    ),
+    var(--background);
+  background-attachment: fixed;
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* Belt-and-suspenders: keep mobile from horizontal-scrolling when a hero's
+     decorative hanzi (positioned with absolute + right: -0.05em) or a stray
+     fixed-width child briefly pushes past the viewport edge. */
+  overflow-x: hidden;
+}
+
+html {
+  /* Without this, body's overflow-x:hidden can be defeated by html's default
+     scrollbar behavior on iOS Safari. */
+  overflow-x: hidden;
+  /* Force the warm paper color at the HTML root, regardless of
+     prefers-color-scheme. iOS PWA launch shows the HTML background
+     for the brief moment before our React tree paints — without this,
+     dark-mode users got a deep navy "前面黑屏" flash. The splash
+     overlay paints on top of this; rest of the dark theme still
+     inherits from html.dark in the cascade below. */
+  background-color: #f5efde;
+}
+html.dark {
+  background-color: #1d1f2e;
+}
+
+:root {
+  --font-hanzi-active: var(--font-hanzi-serif);
+}
+
+.font-hanzi {
+  font-family: var(--font-hanzi-active), "Noto Serif SC", "Songti SC", serif;
+}
+
+/* "Pressable" 3D button shadow — Duolingo-style depth without copying */
+.btn-3d {
+  box-shadow: 0 4px 0 var(--cinnabar-deep);
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+.btn-3d:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--cinnabar-deep);
+}
+.btn-3d-jade { box-shadow: 0 4px 0 var(--jade-deep); }
+.btn-3d-jade:active { box-shadow: 0 2px 0 var(--jade-deep); }
+.btn-3d-apricot { box-shadow: 0 4px 0 var(--apricot-deep); }
+.btn-3d-apricot:active { box-shadow: 0 2px 0 var(--apricot-deep); }
+.btn-3d-ink { box-shadow: 0 4px 0 #000; }
+.btn-3d-ink:active { box-shadow: 0 2px 0 #000; }
+
+/* Liquid Glass — the iOS 26 / Apple "glass capsule" feel.
+   Translucent body, blurred backdrop, edge highlight, soft-distant shadow.
+   Defaults to a breeze tint; pass --glass-tint to recolor. */
+.glass-pill {
+  --glass-tint: var(--breeze);
+  --glass-ink: var(--breeze-deep);
+  position: relative;
+  background:
+    linear-gradient(180deg,
+      color-mix(in oklab, white 25%, transparent) 0%,
+      color-mix(in oklab, white 6%, transparent) 100%),
+    color-mix(in oklab, var(--glass-tint) 22%, transparent);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid color-mix(in oklab, white 38%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.04),
+    0 10px 32px -10px color-mix(in oklab, var(--glass-tint) 60%, transparent);
+  color: var(--glass-ink);
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms ease,
+    background 160ms ease;
+}
+.glass-pill:hover {
+  background:
+    linear-gradient(180deg,
+      color-mix(in oklab, white 32%, transparent) 0%,
+      color-mix(in oklab, white 8%, transparent) 100%),
+    color-mix(in oklab, var(--glass-tint) 28%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.04),
+    0 14px 40px -10px color-mix(in oklab, var(--glass-tint) 70%, transparent);
+}
+.glass-pill:active {
+  transform: scale(0.97);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06),
+    0 4px 16px -6px color-mix(in oklab, var(--glass-tint) 55%, transparent);
+}
+.glass-pill:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Tint variants — drop in alongside .glass-pill */
+.glass-jade    { --glass-tint: var(--jade);    --glass-ink: var(--jade-deep); }
+.glass-plum    { --glass-tint: var(--plum);    --glass-ink: var(--plum-deep); }
+.glass-cinnabar{ --glass-tint: var(--cinnabar);--glass-ink: var(--cinnabar-deep); }
+.glass-sky     { --glass-tint: var(--sky);     --glass-ink: var(--sky-deep); }
+.glass-apricot { --glass-tint: var(--apricot); --glass-ink: var(--apricot-deep); }
+.glass-rose    { --glass-tint: var(--rose);    --glass-ink: var(--rose-deep); }
+.glass-ink     { --glass-tint: var(--foreground); --glass-ink: var(--foreground); }
+
+/* Solid breeze button — used when you want filled-color CTA, still with the
+   inner highlight + soft outer glow of the glass family. Defined FIRST so
+   tint variants below can override the background (later rule wins on
+   equal specificity). */
+.glass-pill-filled {
+  background:
+    linear-gradient(180deg,
+      color-mix(in oklab, white 14%, var(--breeze)) 0%,
+      var(--breeze) 100%);
+  border: 2px solid color-mix(in oklab, black 22%, var(--breeze-deep));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -1px 0 color-mix(in oklab, black 8%, transparent),
+    0 4px 0 color-mix(in oklab, black 35%, var(--breeze-deep)),
+    0 14px 36px -10px color-mix(in oklab, var(--breeze) 75%, transparent);
+  color: white;
+  transition:
+    transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 160ms ease,
+    filter 160ms ease;
+}
+.glass-pill-filled:hover { filter: brightness(1.04); }
+.glass-pill-filled:active {
+  transform: scale(0.97);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -1px 0 color-mix(in oklab, black 10%, transparent),
+    0 6px 18px -8px color-mix(in oklab, var(--breeze) 60%, transparent);
+}
+
+/* Filled variants — keep the inner-highlight family, swap tint. MUST come
+   after .glass-pill-filled or the breeze background wins. */
+.glass-pill-filled-jade {
+  background: linear-gradient(180deg, color-mix(in oklab, white 14%, var(--jade)) 0%, var(--jade) 100%);
+  border: 2px solid color-mix(in oklab, black 22%, var(--jade-deep));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.4),
+    inset 0 -1px 0 color-mix(in oklab, black 8%, transparent),
+    0 4px 0 color-mix(in oklab, black 35%, var(--jade-deep)),
+    0 14px 36px -10px color-mix(in oklab, var(--jade) 75%, transparent);
+}
+.glass-pill-filled-apricot {
+  background: linear-gradient(180deg, color-mix(in oklab, white 14%, var(--apricot)) 0%, var(--apricot) 100%);
+  border: 2px solid color-mix(in oklab, black 22%, var(--apricot-deep));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.4),
+    inset 0 -1px 0 color-mix(in oklab, black 8%, transparent),
+    0 4px 0 color-mix(in oklab, black 35%, var(--apricot-deep)),
+    0 14px 36px -10px color-mix(in oklab, var(--apricot) 75%, transparent);
+}
+.glass-pill-filled-plum {
+  background: linear-gradient(180deg, color-mix(in oklab, white 14%, var(--plum)) 0%, var(--plum) 100%);
+  border: 2px solid color-mix(in oklab, black 22%, var(--plum-deep));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.4),
+    inset 0 -1px 0 color-mix(in oklab, black 8%, transparent),
+    0 4px 0 color-mix(in oklab, black 35%, var(--plum-deep)),
+    0 14px 36px -10px color-mix(in oklab, var(--plum) 75%, transparent);
+}
+
+/* Tier shimmer — slow conic-gradient rotation for the top-tier frame */
+@keyframes tier-shimmer-spin {
+  to { transform: rotate(360deg); }
+}
+.tier-shimmer {
+  animation: tier-shimmer-spin 6s linear infinite;
+}
+
+/* Voice recording — Typeless-style waveform bars + outer ring pulse */
+@keyframes pulse-bar {
+  from { transform: scaleY(0.4); opacity: 0.5; }
+  to { transform: scaleY(1.4); opacity: 1; }
+}
+@keyframes mic-ring {
+  0%   { transform: scale(1);   opacity: 0.55; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+/* "Card floats on the page" — multi-layer shadow + a quiet 2px ink outline
+   so every card reads as a physical object on warm paper. Outline is dark
+   enough to survive on white/cream surfaces; shadows deepen on hover. */
+.card-float {
+  outline: 2px solid color-mix(in oklab, var(--foreground) 12%, transparent);
+  outline-offset: -2px;
+  box-shadow:
+    0 2px 0 color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 3px 6px rgba(20, 20, 30, 0.10),
+    0 10px 22px -6px rgba(20, 20, 30, 0.18),
+    0 22px 48px -14px rgba(20, 20, 30, 0.22),
+    0 44px 84px -32px rgba(20, 20, 30, 0.18);
+}
+html.dark .card-float {
+  outline-color: color-mix(in oklab, var(--foreground) 28%, transparent);
+  box-shadow:
+    0 2px 0 rgba(0, 0, 0, 0.55),
+    0 3px 6px rgba(0, 0, 0, 0.55),
+    0 10px 22px -6px rgba(0, 0, 0, 0.6),
+    0 22px 48px -14px rgba(0, 0, 0, 0.6),
+    0 44px 84px -32px rgba(0, 0, 0, 0.45);
+}
+
+/* Hero-grade lift — used on the biggest cards (Begin today, course header). */
+.card-float-lg {
+  outline: 2px solid color-mix(in oklab, var(--foreground) 14%, transparent);
+  outline-offset: -2px;
+  box-shadow:
+    0 3px 0 color-mix(in oklab, var(--foreground) 12%, transparent),
+    0 4px 10px rgba(20, 20, 30, 0.14),
+    0 14px 28px -6px rgba(20, 20, 30, 0.22),
+    0 28px 60px -14px rgba(20, 20, 30, 0.26),
+    0 60px 108px -36px rgba(20, 20, 30, 0.22);
+}
+html.dark .card-float-lg {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.5),
+    0 6px 16px -4px rgba(0, 0, 0, 0.55),
+    0 20px 44px -14px rgba(0, 0, 0, 0.6),
+    0 48px 96px -36px rgba(0, 0, 0, 0.45);
+}
+
+/* Soft, slightly playful card lift */
+.lift-on-hover {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 200ms ease;
+}
+.lift-on-hover:hover {
+  transform: translateY(-2px);
+}
+
+/* Animations */
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.fade-in { animation: fade-in 300ms ease-out both; }
+
+@keyframes pop {
+  0% { transform: scale(0.9); opacity: 0; }
+  60% { transform: scale(1.04); }
+  100% { transform: scale(1); opacity: 1; }
+}
+.pop { animation: pop 360ms cubic-bezier(0.2, 1.4, 0.3, 1) both; }
+
+@keyframes ink-splash {
+  0%   { transform: scale(0.4) rotate(-10deg); opacity: 0; }
+  35%  { transform: scale(1.15) rotate(2deg); opacity: 0.95; }
+  100% { transform: scale(1) rotate(0deg); opacity: 0; }
+}
+.ink-splash { animation: ink-splash 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; pointer-events: none; }
+
+@keyframes spring {
+  0%   { transform: scale(1); }
+  35%  { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+.spring { animation: spring 280ms cubic-bezier(0.2, 1.4, 0.3, 1) both; }
+
+/* ─── App-feel polish ───────────────────────────────────────────────
+   User: "it still doesn't look like an App". The two universal
+   tells of a native app vs a web app:
+
+   1. PAGES SLIDE IN. Web apps replace one DOM tree with another.
+      Native apps slide the new view in from the right (push) or
+      up (modal). `.page-in` is an iOS-style enter — content rises
+      ~12px while fading in over 340ms.
+
+   2. SKELETONS, not spinners. Native apps show fuzzy grey
+      placeholder shapes that look like the actual content. Web
+      apps show a spinner or "...". `.skeleton` paints a soft
+      shimmering surface; `.skeleton-line` is a one-line variant.
+─────────────────────────────────────────────────────────────────── */
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.page-in {
+  animation: page-in 340ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+/* Ink-paper background — soft horizontal rules + faint ink wash dots
+   in the corners. Reads as "you're writing on hand-pressed paper"
+   without a literal raster texture. Used as the body background of
+   focused-game screens (Ink Rumble, etc.) where the page needs more
+   personality than flat cream. */
+.bg-ink-paper {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(ellipse 60% 50% at 12% 8%,
+      color-mix(in srgb, var(--foreground) 5%, transparent) 0%,
+      transparent 60%),
+    radial-gradient(ellipse 50% 40% at 88% 90%,
+      color-mix(in srgb, var(--foreground) 4%, transparent) 0%,
+      transparent 60%),
+    repeating-linear-gradient(180deg,
+      transparent 0,
+      transparent 30px,
+      color-mix(in srgb, var(--foreground) 3.5%, transparent) 30px,
+      color-mix(in srgb, var(--foreground) 3.5%, transparent) 31px);
+  background-attachment: fixed;
+}
+
+@keyframes skeleton-shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--muted) 80%, transparent) 0%,
+      color-mix(in srgb, var(--muted) 60%, transparent) 50%,
+      color-mix(in srgb, var(--muted) 80%, transparent) 100%
+    );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+  border-radius: 12px;
+}
+.skeleton-line {
+  height: 14px;
+  border-radius: 999px;
+}
+
+.stagger > * { animation-delay: calc(var(--i, 0) * 50ms); }
+
+/* Feedback bar rises from below with a slight spring overshoot — the
+   "answer result" drawer in the lesson. Part of the juice pass. */
+@keyframes feedback-rise {
+  0%   { opacity: 0; transform: translateY(110%); }
+  70%  { opacity: 1; transform: translateY(-4px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.feedback-rise { animation: feedback-rise 320ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .feedback-rise { animation: none !important; }
+}
+
+/* Page transitions — replays on every route change via key remount.
+   Subtle, snappy, iOS-feeling: 6px rise + opacity, 260ms ease-out.
+   Sits on top of any per-page fade-up without doubling because the
+   PageTransition wrapper only applies the class after the first paint. */
+@keyframes pt-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  /* End on `transform: none` (not `translateY(0)`) so the wrapper
+     doesn't become a fixed-positioning containing block — that was
+     clipping every `position:fixed` modal in the app to the page
+     wrapper, producing the "square shadow" bug. */
+  to   { opacity: 1; transform: none; }
+}
+.pt-enter { animation: pt-enter 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* Duolingo-style press feedback. Buttons that opt into `.press` get a
+   crisp scale-down + slight darken on tap/click. Pair with bottom
+   shadow ("3D bottom edge") for the chunky tile feel. */
+.press {
+  transition: transform 90ms ease-out, filter 120ms ease-out, box-shadow 120ms ease-out;
+  will-change: transform;
+  /* `manipulation` disables the iOS Safari 300ms double-tap-to-zoom
+     wait, so onClick fires the instant the finger lifts. Combined
+     with the 90ms press animation, total perceived latency drops
+     from ~340ms (iOS default) to ~90ms (just the animation). User
+     complained "按键灵敏度能不能再高一点" — this is the fix. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.press:active {
+  transform: translateY(2px) scale(0.985);
+  filter: brightness(0.96);
+}
+/* Chunky 3D bottom-edge button — like Duolingo's primary actions.
+   Use on solid buttons with a colored background; pair with .press for
+   the press-down feel. */
+.btn-3d {
+  box-shadow: 0 4px 0 color-mix(in oklab, black 28%, transparent);
+  transition: transform 90ms ease-out, box-shadow 120ms ease-out, filter 120ms ease-out;
+}
+.btn-3d:hover { filter: brightness(1.04); }
+.btn-3d:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 color-mix(in oklab, black 28%, transparent);
+}
+
+/* ── Duolingo answer tile ──────────────────────────────────────────
+   Used by the MCQ answer buttons in LessonSession. Owns the press
+   feedback so the tile "drops into" its bottom ledge when tapped —
+   the satisfying Duolingo press feel.
+
+   How to use from JSX:
+     <button
+       className="duo-tile"
+       style={{
+         "--tile-ledge": ledgeColor,   // pass the darker shade in
+         background: bgColor,
+         borderColor: borderColor,
+         color: textColor,
+       }}
+     >
+   The 4px ledge shadow is owned by THIS class via the var — so
+   `:active` can override box-shadow without fighting an inline rule.
+   Previously the shadow was inline, which won out over :active by
+   specificity, so the tile shifted down but its ledge stayed put —
+   broke the illusion of pressing flush. */
+.duo-tile {
+  box-shadow: 0 4px 0 0 var(--tile-ledge, var(--border));
+  transition: transform 90ms ease-out, box-shadow 100ms ease-out,
+              filter 120ms ease-out;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform, box-shadow;
+}
+.duo-tile:active:not(:disabled) {
+  /* Drop the tile down EXACTLY the height of its ledge (4px) so the
+     face touches the surface. Ledge collapses to zero. Net effect:
+     the button looks pressed flush, like a real key bottoming out. */
+  transform: translateY(4px);
+  box-shadow: 0 0 0 0 transparent;
+  filter: brightness(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .duo-tile, .duo-tile:active { transition: none; transform: none; }
+}
+
+/* ── Duolingo button system ────────────────────────────────────────
+   The signature Duolingo "tile" CTA: solid color, white text, FAT
+   bottom ledge in a darker shade of the same color, presses down with
+   a satisfying clunk. Replaces the soft-shadow pills we'd been using
+   for primary actions. Variants pick the color (jade for success/
+   progress, cinnabar for play/start, ink for neutral, ghost for
+   secondary).
+
+   Why this layout (not .btn-3d): .btn-3d uses a generic black-mix
+   shadow which reads "drop shadow under any button"; this system uses
+   per-variant deep-color shadows so each CTA carries its own brand
+   weight. Sticking to one size (h-14) and one corner radius (16px)
+   keeps every primary CTA visually identical — that consistency is
+   half of what makes Duolingo "feel solid". */
+.btn-duo {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 56px;
+  /* Same tap-latency fix as .press above — kills iOS 300ms wait so
+     the button fires on lift instead of after a double-tap timeout. */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  padding: 0 24px;
+  border: none;
+  border-radius: 16px;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 90ms ease-out, box-shadow 120ms ease-out,
+              filter 120ms ease-out;
+  /* The 4px ledge is THE Duolingo tell. Solid (no blur) so it reads as
+     a chunky 3D edge, not a drop shadow. */
+  box-shadow: 0 4px 0 0 var(--btn-shadow, rgba(0, 0, 0, 0.22));
+}
+.btn-duo:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.btn-duo:active:not(:disabled) {
+  /* Push the button into its ledge by exactly the ledge height. The
+     button visually "presses flush" to the surface, then springs back. */
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 0 var(--btn-shadow, rgba(0, 0, 0, 0.22));
+}
+.btn-duo:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  filter: grayscale(0.4);
+}
+
+/* Variants — pair color + per-variant ledge color. Add the matching
+   class alongside .btn-duo, e.g. <button class="btn-duo btn-duo-jade">. */
+.btn-duo-jade {
+  background: var(--jade);
+  color: #fff;
+  --btn-shadow: var(--jade-deep);
+}
+.btn-duo-cinnabar {
+  background: var(--cinnabar);
+  color: #fff;
+  --btn-shadow: var(--cinnabar-deep);
+}
+.btn-duo-ink {
+  background: var(--foreground);
+  color: var(--background);
+  --btn-shadow: color-mix(in oklab, var(--foreground) 70%, black);
+}
+.btn-duo-apricot {
+  background: var(--apricot);
+  color: #fff;
+  --btn-shadow: var(--apricot-deep);
+}
+.btn-duo-breeze {
+  background: var(--breeze);
+  color: #fff;
+  --btn-shadow: var(--breeze-deep);
+}
+/* Ghost — white face, ink text, border-doubled ledge. Use for
+   secondary CTAs (Cancel, Maybe later, Skip). */
+.btn-duo-ghost {
+  background: var(--surface);
+  color: var(--foreground);
+  border: 2px solid var(--border);
+  --btn-shadow: var(--border);
+}
+/* Compact variant — for inline / secondary placements where 56px is
+   too tall. Same hard ledge, shorter body. */
+.btn-duo-sm {
+  height: 44px;
+  font-size: 13px;
+  border-radius: 14px;
+  padding: 0 18px;
+  box-shadow: 0 3px 0 0 var(--btn-shadow, rgba(0, 0, 0, 0.22));
+}
+.btn-duo-sm:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 var(--btn-shadow, rgba(0, 0, 0, 0.22));
+}
+
+/* Correct / wrong answer pulses — used by LessonSession answer reveal. */
+@keyframes answer-correct {
+  0%   { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in oklab, var(--jade) 60%, transparent); }
+  40%  { transform: scale(1.025); box-shadow: 0 0 0 10px color-mix(in oklab, var(--jade) 0%, transparent); }
+  100% { transform: scale(1); }
+}
+.answer-correct { animation: answer-correct 420ms cubic-bezier(0.2, 1.4, 0.3, 1) both; }
+@keyframes answer-wrong {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.answer-wrong { animation: answer-wrong 360ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pt-enter, .answer-correct, .answer-wrong, .press, .btn-3d { animation: none !important; transition: none !important; }
+  .press:active, .btn-3d:active { transform: none !important; }
+}
+
+/* Ink Buddy — 安静的呼吸 */
+@keyframes buddy-breathe {
+  0%, 100% { transform: scale(1) translateY(0); }
+  50%      { transform: scale(1.035) translateY(-1px); }
+}
+.buddy-breathe { animation: buddy-breathe 3.6s ease-in-out infinite; transform-origin: center; }
+
+@keyframes buddy-wave {
+  0%, 100% { transform: rotate(-18deg); }
+  50%      { transform: rotate(8deg); }
+}
+.buddy-wave { animation: buddy-wave 900ms ease-in-out infinite; }
+
+@keyframes buddy-bob {
+  0%   { transform: translateY(0) rotate(-2deg); }
+  30%  { transform: translateY(-6px) rotate(2deg); }
+  60%  { transform: translateY(-2px) rotate(-1deg); }
+  100% { transform: translateY(0) rotate(0); }
+}
+.buddy-bob { animation: buddy-bob 700ms cubic-bezier(0.2, 1.4, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .buddy-breathe, .buddy-bob { animation: none !important; }
+}
+
+*:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--breeze);
+  border-radius: 8px;
+}
+
+/* Brush ink dot — decorative motif */
+.brush-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  margin: 0 4px;
+  vertical-align: middle;
 }

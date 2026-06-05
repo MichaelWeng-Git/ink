@@ -1,0 +1,188 @@
+"use client";
+
+// Unified speech: tries server-side OpenAI TTS first (high quality + cached),
+// falls back to browser SpeechSynthesis if the API isn't available.
+//
+// The HQ choice is per-device (localStorage). Settings page exposes the toggle.
+
+const HQ_KEY = "ink.tts.hq";
+
+// in-memory URL cache for the session
+const urlCache = new Map<string, string>();
+let pendingAudio: HTMLAudioElement | null = null;
+
+export function isHqEnabled(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const v = window.localStorage.getItem(HQ_KEY);
+    if (v === "1") return true;
+    if (v === "0") return false;
+    return true; // default: on (will silently fall back if no API key)
+  } catch {
+    return true;
+  }
+}
+
+export function setHqEnabled(on: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(HQ_KEY, on ? "1" : "0");
+  } catch {}
+}
+
+function browserSpeak(text: string) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = "zh-CN";
+  utter.rate = 0.85;
+  const voices = window.speechSynthesis.getVoices();
+  const zh = voices.find((v) => v.lang.toLowerCase().startsWith("zh"));
+  if (zh) utter.voice = zh;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utter);
+}
+
+function playUrl(url: string) {
+  pendingAudio?.pause();
+  const audio = new Audio(url);
+  audio.crossOrigin = "anonymous";
+  audio.play().catch(() => {});
+  pendingAudio = audio;
+}
+
+async function hqSpeak(text: string): Promise<boolean> {
+  const cached = urlCache.get(text);
+  if (cached) {
+    playUrl(cached);
+    return true;
+  }
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) return false;
+    const ct = res.headers.get("content-type") ?? "";
+    if (ct.includes("application/json")) {
+      const data = await res.json();
+      if (typeof data.url !== "string") return false;
+      urlCache.set(text, data.url);
+      playUrl(data.url);
+      return true;
+    } else if (ct.includes("audio/")) {
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      urlCache.set(text, url);
+      playUrl(url);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+export function speak(text: string) {
+  const t = text.trim();
+  if (!t) return;
+
+  if (!isHqEnabled()) {
+    browserSpeak(t);
+    return;
+  }
+
+  hqSpeak(t).then((ok) => {
+    if (!ok) browserSpeak(t);
+  });
+}
+
+/**
+ * Awaitable speak. Resolves when audio playback finishes (or
+ * synthesis-onend fires for the fallback). Used by Mò Mò Live so the
+ * mic only opens AFTER the greeting finishes playing.
+ *
+ * Tries the OpenAI gpt-4o-mini-tts route first (high quality, natural
+ * voice). Falls back to browser SpeechSynthesis (robotic but
+ * universal) if the API key is missing or the network fails.
+ */
+export async function speakAndWait(
+  text: string,
+  opts?: { onStart?: () => void },
+): Promise<void> {
+  const t = text.trim();
+  if (!t) return;
+
+  if (isHqEnabled()) {
+    const url = await hqGetUrl(t);
+    if (url) {
+      await playAndWait(url, opts?.onStart);
+      return;
+    }
+  }
+  await browserSpeakAndWait(t, opts?.onStart);
+}
+
+async function hqGetUrl(text: string): Promise<string | null> {
+  const cached = urlCache.get(text);
+  if (cached) return cached;
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) return null;
+    const ct = res.headers.get("content-type") ?? "";
+    if (ct.includes("application/json")) {
+      const data = await res.json();
+      if (typeof data.url !== "string") return null;
+      urlCache.set(text, data.url);
+      return data.url;
+    }
+    if (ct.includes("audio/")) {
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      urlCache.set(text, url);
+      return url;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function playAndWait(url: string, onStart?: () => void): Promise<void> {
+  return new Promise((resolve) => {
+    pendingAudio?.pause();
+    const audio = new Audio(url);
+    audio.crossOrigin = "anonymous";
+    // Fire onStart the moment audio actually begins (after buffering).
+    // Caller uses this to sync subtitle reveal with voice output.
+    audio.onplay = () => onStart?.();
+    audio.onended = () => resolve();
+    audio.onerror = () => resolve();
+    audio.play().catch(() => resolve());
+    pendingAudio = audio;
+  });
+}
+
+function browserSpeakAndWait(text: string, onStart?: () => void): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      onStart?.();
+      return resolve();
+    }
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "zh-CN";
+    utter.rate = 0.85;
+    const voices = window.speechSynthesis.getVoices();
+    const zh = voices.find((v) => v.lang.toLowerCase().startsWith("zh"));
+    if (zh) utter.voice = zh;
+    utter.onstart = () => onStart?.();
+    utter.onend = () => resolve();
+    utter.onerror = () => resolve();
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utter);
+  });
+}

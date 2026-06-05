@@ -411,37 +411,27 @@ export default function WordDragon() {
           boxShadow: "0 5px 9px -3px color-mix(in oklab, var(--breeze-deep) 70%, black)",
         }}
       >
-        <div className="text-[10px] uppercase tracking-[0.28em] font-extrabold text-white/80 shrink-0">
-          Eat
-        </div>
+        {/* Just the link character. "Eat / Word starting with" eyebrow
+            stripped per user — only the title (the hanzi to chase)
+            stays. The big chip IS the prompt. */}
         <div className="flex-1 text-sm font-bold leading-snug">
           {link ? (
-            <>
-              Word starting with{" "}
-              <span
-                className="font-hanzi text-3xl align-middle ml-1"
-                style={{
-                  fontWeight: 800,
-                  textShadow: "0 1px 0 rgba(0,0,0,0.2)",
-                  background: "rgba(255,255,255,0.18)",
-                  padding: "0 8px",
-                  borderRadius: 8,
-                  display: "inline-block",
-                  lineHeight: 1.1,
-                }}
-              >
-                {link}
-              </span>
-            </>
-          ) : (
-            <span className="opacity-80 italic">Loading deck…</span>
-          )}
+            <span
+              className="font-hanzi text-3xl align-middle"
+              style={{
+                fontWeight: 800,
+                textShadow: "0 1px 0 rgba(0,0,0,0.2)",
+                background: "rgba(255,255,255,0.18)",
+                padding: "2px 12px",
+                borderRadius: 10,
+                display: "inline-block",
+                lineHeight: 1.1,
+              }}
+            >
+              {link}
+            </span>
+          ) : null}
         </div>
-        {status === "ready" && (
-          <div className="text-[10px] uppercase tracking-[0.22em] font-extrabold bg-white/20 px-2 py-1 rounded-full shrink-0">
-            drag to steer
-          </div>
-        )}
       </div>
 
       {/* Play stage — float-coord world rendered into a fixed aspect
@@ -529,17 +519,8 @@ export default function WordDragon() {
           })}
         </svg>
 
-        {/* Ready overlay */}
-        {status === "ready" && (
-          <div
-            className="absolute inset-0 grid place-items-center fade-in pointer-events-none"
-            style={{ background: "color-mix(in oklab, var(--background) 25%, transparent)" }}
-          >
-            <div className="rounded-2xl bg-foreground/90 text-background px-4 py-2 text-sm font-extrabold tracking-tight">
-              Drag anywhere to steer · 拖动屏幕开始
-            </div>
-          </div>
-        )}
+        {/* No ready-overlay text — first pointer-down kicks off play.
+            User asked for no instructional subtitles. */}
 
         {/* End overlay */}
         {status === "ended" && (
@@ -627,9 +608,7 @@ export default function WordDragon() {
         </div>
       )}
 
-      <div className="text-center text-[11px] text-muted-foreground">
-        Drag on the stage to steer · arrow keys / WASD on desktop · ↻ to restart
-      </div>
+      {/* Foot hint removed — user "尽量把所有的简介都去掉". */}
 
       <style>{`
         @keyframes wd-food-pop {

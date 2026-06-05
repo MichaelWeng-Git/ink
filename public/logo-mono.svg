@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ink — monochrome mark. Single-fill 墨 via currentColor.
+  Default = paper-night ink #2a2942, override via CSS color on parent.
+-->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 512 512"
+  width="512"
+  height="512"
+  role="img"
+  aria-label="Ink"
+  fill="currentColor"
+  color="#2a2942"
+>
+  <rect width="512" height="512" rx="96" ry="96" fill="none"
+        stroke="currentColor" stroke-width="8" opacity="0.18" />
+  <g text-anchor="middle"
+     font-family="'Ma Shan Zheng','STKaiti','Kaiti SC','PingFang SC',serif"
+     font-weight="400"
+     style="letter-spacing:-0.06em">
+    <text x="256" y="256" font-size="380"
+          dominant-baseline="central" fill="currentColor">墨</text>
+  </g>
+</svg>

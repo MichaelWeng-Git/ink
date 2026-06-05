@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ink — primary square mark. Final form per user direction:
+  paper-night 墨 on flat cream. One identity, no decoration.
+-->
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 512 512"
+  width="512"
+  height="512"
+  role="img"
+  aria-label="Ink — Learn Chinese"
+>
+  <defs>
+    <style><![CDATA[
+      @font-face {
+        font-family: "MaShanZheng";
+        src: url("/fonts/MaShanZheng-Regular.ttf") format("truetype");
+        font-display: swap;
+      }
+    ]]></style>
+  </defs>
+  <rect width="512" height="512" rx="96" ry="96" fill="#f5efde" />
+  <text x="256" y="256"
+        text-anchor="middle"
+        dominant-baseline="central"
+        font-family="MaShanZheng, 'Ma Shan Zheng', 'STKaiti', 'Kaiti SC', serif"
+        font-size="360"
+        fill="#2a2942">墨</text>
+</svg>

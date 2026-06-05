@@ -1,0 +1,38 @@
+<!doctype html><script>
+localStorage.setItem("ink.onboarding.v1", JSON.stringify({goal:"curiosity",minutesPerDay:10,displayName:"",completedAt:Date.now()}));
+// Fake some history: 8 runs, 3 medals, words mastered = 187
+const today = new Date();
+const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const days = (n) => { const d = new Date(today); d.setDate(d.getDate()-n); return fmt(d); };
+
+const runs = [
+  { date: days(0), type: "reading", level: 2, score: 92, accuracy: 1.0, elapsedMs: 48000, completedAt: Date.now() },
+  { date: days(1), type: "vocab",   level: 2, score: 88, accuracy: 0.9, elapsedMs: 42000, completedAt: Date.now() },
+  { date: days(2), type: "reading", level: 2, score: 74, accuracy: 0.66,elapsedMs: 65000, completedAt: Date.now() },
+  { date: days(3), type: "vocab",   level: 2, score: 95, accuracy: 1.0, elapsedMs: 30000, completedAt: Date.now() },
+  { date: days(5), type: "vocab",   level: 2, score: 82, accuracy: 0.9, elapsedMs: 50000, completedAt: Date.now() },
+  { date: days(7), type: "reading", level: 1, score: 71, accuracy: 0.66,elapsedMs: 70000, completedAt: Date.now() },
+  { date: days(10),type: "vocab",   level: 1, score: 85, accuracy: 0.9, elapsedMs: 40000, completedAt: Date.now() },
+  { date: days(14),type: "reading", level: 1, score: 79, accuracy: 0.66,elapsedMs: 60000, completedAt: Date.now() },
+];
+localStorage.setItem("ink.challenge.runs.v1", JSON.stringify(runs));
+
+const badges = [
+  { date: days(0), type: "reading", level: 2, rank: 1, score: 92 },
+  { date: days(1), type: "vocab",   level: 2, rank: 2, score: 88 },
+  { date: days(3), type: "vocab",   level: 2, rank: 1, score: 95 },
+  { date: days(10),type: "vocab",   level: 1, rank: 3, score: 85 },
+];
+localStorage.setItem("ink.challenge.badges.v1", JSON.stringify(badges));
+
+const now = Date.now();
+const words = {};
+for (let i = 0; i < 187; i++) {
+  words[`fake-${i}`] = { rating: "good", reps: 3, dueAt: now + 86400000 };
+}
+localStorage.setItem("mandarin.progress.v1", JSON.stringify({
+  words, lessons:{}, quizzes:{}, last: now, version: 1
+}));
+
+location.replace("/challenge");
+</script>

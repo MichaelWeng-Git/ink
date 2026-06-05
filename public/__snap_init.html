@@ -1,0 +1,14 @@
+<!doctype html><title>seed</title><body>seeded</body><script>
+// Minimal seed for scripts/snap.sh — set the onboarding flag so the modal
+// doesn't cover every screenshot, then NO redirect (so headless Chrome can
+// exit cleanly via --screenshot).
+try {
+  localStorage.setItem("ink.onboarding.v1", JSON.stringify({
+    goal: "curiosity",
+    minutesPerDay: 10,
+    displayName: "",
+    completedAt: Date.now(),
+  }));
+} catch (e) {}
+document.body.textContent = "seeded ✓";
+</script>
