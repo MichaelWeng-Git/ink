@@ -32,12 +32,24 @@ type Result = {
  *   3. Upload to /api/identify (OpenAI GPT-4o-mini vision)
  *   4. Render result card with audio + retry buttons
  */
+type Mode = "word" | "zh2en" | "en2zh";
+
+const MODE_LABEL: Record<Mode, { primary: string; sub: string }> = {
+  word:  { primary: "Word",     sub: "object" },
+  zh2en: { primary: "中 → EN",  sub: "translate" },
+  en2zh: { primary: "EN → 中",  sub: "translate" },
+};
+
 export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Translation direction switcher, Google-Translate style. The user
+  // picks BEFORE shooting; the server prompts accordingly. Defaults to
+  // "Word" so the existing object-naming flow is preserved.
+  const [mode, setMode] = useState<Mode>("word");
 
   const openCamera = () => {
     hapticTap();
@@ -67,6 +79,7 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
     try {
       const form = new FormData();
       form.append("image", file);
+      form.append("mode", mode);
       const res = await fetch("/api/identify", { method: "POST", body: form });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -110,6 +123,41 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
         onChange={onFile}
         className="hidden"
       />
+
+      {/* Mode switcher — 3 pill segments at the top, Google-Translate
+          style. Tap before (or after) shooting. Stays mounted across
+          states so the user can re-process the same photo with a
+          different mode by tapping "Another". */}
+      <div
+        className="flex items-center gap-1 p-1 rounded-full mb-4"
+        style={{ background: "var(--muted)" }}
+        role="tablist"
+        aria-label="Lens mode"
+      >
+        {(["word", "zh2en", "en2zh"] as Mode[]).map((m) => {
+          const active = mode === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => {
+                hapticTap();
+                setMode(m);
+              }}
+              className="press flex-1 h-10 rounded-full text-[13px] font-extrabold tracking-tight transition-colors"
+              style={{
+                background: active ? "var(--surface)" : "transparent",
+                color: active ? "var(--foreground)" : "var(--muted-foreground)",
+                boxShadow: active ? "0 4px 6px -2px var(--border)" : "none",
+              }}
+            >
+              {MODE_LABEL[m].primary}
+            </button>
+          );
+        })}
+      </div>
 
       {/* IDLE state — big shutter button */}
       {!preview && !loading && !result && (

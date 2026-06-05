@@ -34,6 +34,80 @@ type IdentifyResult = {
 };
 
 /**
+ * Mode-specific prompts. Picked by the client switcher; each mode
+ * yields the SAME JSON shape so the renderer doesn't have to fork.
+ */
+const SYSTEM_PROMPT: Record<"word" | "zh2en" | "en2zh", string> = {
+  word: `You identify the MAIN object/scene in a photo and give its Chinese vocabulary. Reply ONLY in strict JSON.
+
+Shape:
+{
+  "kind": "object",
+  "hanzi": "...",     // 1-3 char word (compounds up to 5 OK)
+  "pinyin": "...",    // tone marks
+  "en": "...",        // 1-2 word English gloss
+  "example": {
+    "hanzi": "...",   // ONE simple sentence using the word (HSK 1-2 vocab)
+    "pinyin": "...",
+    "en": "..."
+  }
+}
+
+Rules:
+- Pick the most prominent / teachable concept.
+- If people are in frame, pick a teachable NOUN ("学生", "老师", "婴儿") — not a face description.
+- Stay simple. Native Chinese kids would know it.
+- If nothing identifiable, return {"kind":"object","hanzi":"","pinyin":"","en":"","example":{"hanzi":"","pinyin":"","en":""}}.`,
+
+  zh2en: `You translate Chinese text in photos to English. The photo contains CHINESE writing — signs, menus, screens, books, packaging. Reply ONLY in strict JSON.
+
+Shape:
+{
+  "kind": "translate",
+  "hanzi": "...",     // the actual Chinese text as printed (most useful header line if long)
+  "pinyin": "...",    // pinyin with tone marks
+  "en": "...",        // natural English translation of \`hanzi\`
+  "example": {
+    "hanzi": "...",   // if there's MORE text in the photo than fits above, the full passage here; otherwise repeat hanzi
+    "pinyin": "...",
+    "en": "..."       // full English translation of \`example.hanzi\`
+  }
+}
+
+Rules:
+- Be FAITHFUL: transcribe what's actually printed; do not paraphrase.
+- Traditional characters: keep traditional in hanzi, give simplified in example.hanzi.
+- Translations should sound natural in English (no Chinglish).
+- If there's NO readable Chinese, return {"kind":"translate","hanzi":"","pinyin":"","en":"No Chinese text found.","example":{"hanzi":"","pinyin":"","en":""}}.`,
+
+  en2zh: `You translate English text in photos to Chinese. The photo contains ENGLISH writing — signs, menus, screens, books, packaging. Reply ONLY in strict JSON.
+
+Shape:
+{
+  "kind": "translate",
+  "hanzi": "...",     // the Chinese translation of the English (most useful header line)
+  "pinyin": "...",    // pinyin with tone marks for \`hanzi\`
+  "en": "...",        // the ORIGINAL English text as printed
+  "example": {
+    "hanzi": "...",   // Chinese translation of the full / longer text
+    "pinyin": "...",  // pinyin for example.hanzi
+    "en": "..."       // the ORIGINAL English (full text if longer than en above)
+  }
+}
+
+Rules:
+- Translation should sound natural in Chinese — register matches the source (signs short and direct, prose flowing).
+- For menus / signs, use the standard Chinese term, not a literal word-for-word.
+- If there's NO readable English, return {"kind":"translate","hanzi":"","pinyin":"","en":"","example":{"hanzi":"","pinyin":"","en":"No English text found."}}.`,
+};
+
+const USER_PROMPT: Record<"word" | "zh2en" | "en2zh", string> = {
+  word:  "What is this? Give the Chinese word.",
+  zh2en: "Read the Chinese in this photo. Translate to English.",
+  en2zh: "Read the English in this photo. Translate to Chinese.",
+};
+
+/**
  * /api/identify — image → Chinese vocab.
  *
  * Client sends FormData with `image` (Blob/File). We forward to
@@ -67,6 +141,14 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+  // Client-picked mode (Google-Translate-style switcher in LensCamera):
+  //   - "word"   → identify the prominent object (default; original)
+  //   - "zh2en"  → photo has Chinese text, translate to English
+  //   - "en2zh"  → photo has English text, translate to Chinese
+  // Empty / unknown → "word".
+  const rawMode = String(form.get("mode") || "word").toLowerCase();
+  const mode: "word" | "zh2en" | "en2zh" =
+    rawMode === "zh2en" || rawMode === "en2zh" ? rawMode : "word";
   // OpenAI's image-input wants a data: URL (or remote URL). Convert
   // the blob to base64 → data URL inline.
   const arr = new Uint8Array(await image.arrayBuffer());
@@ -85,49 +167,12 @@ export async function POST(req: Request) {
       messages: [
         {
           role: "system",
-          content: `You are a visual Chinese-learning helper. Look at the photo and pick ONE of two modes:
-
-MODE A — "translate" (use when the photo is DOMINATED by Chinese text)
-  Examples: a Chinese sign, menu, screen, book page, packaging label,
-  street sign, ad. If you can read Chinese characters that are the
-  PRIMARY content, you're in this mode.
-
-MODE B — "object" (use when the photo shows a THING)
-  Examples: food, animal, building, body part, landscape, gadget, art.
-  No significant Chinese text in frame.
-
-Reply ONLY in strict JSON, no prose.
-
-Shape:
-{
-  "kind": "translate" | "object",
-  "hanzi": "...",     // MODE A: the actual Chinese text in the photo (faithful, no paraphrase). MODE B: 1-3 char word for the object.
-  "pinyin": "...",    // pinyin with tone marks for hanzi
-  "en": "...",        // MODE A: clean English translation of the text. MODE B: 1-2 word English gloss for the object.
-  "example": {
-    "hanzi": "...",   // MODE A: if there's MORE text than fits in hanzi, the full passage here; otherwise repeat hanzi. MODE B: ONE simple example sentence using the word (HSK 1-2 vocab).
-    "pinyin": "...",  // pinyin with tone marks
-    "en": "..."       // natural English gloss / translation
-  }
-}
-
-Rules for MODE A (translate):
-- Be FAITHFUL. Transcribe what's actually printed, don't paraphrase.
-- If the sign uses traditional characters, transcribe traditional in hanzi but ALSO give simplified in example.hanzi.
-- Translation should sound natural in English (no Chinglish).
-- If text is long (e.g. paragraph / full menu), put the most useful HEADER in hanzi+en, and the full text+translation in example.
-
-Rules for MODE B (object):
-- Pick the most prominent / teachable concept.
-- If people are in frame, pick a teachable NOUN ("学生", "老师", "婴儿") not a face description.
-- Stay simple. Native Chinese kids would know it.
-
-If you genuinely can't read anything and there's no clear object, return {"kind":"object","hanzi":"","pinyin":"","en":"","example":{"hanzi":"","pinyin":"","en":""}}.`,
+          content: SYSTEM_PROMPT[mode],
         },
         {
           role: "user",
           content: [
-            { type: "text", text: "What's in this photo? Pick translate or object mode." },
+            { type: "text", text: USER_PROMPT[mode] },
             { type: "image_url", image_url: { url: dataUrl } },
           ],
         },
