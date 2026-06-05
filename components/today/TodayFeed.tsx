@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import FeedCard, { FeedGroup } from "@/components/today/FeedCard";
+import DailyPulseCard from "@/components/today/DailyPulseCard";
 import {
   useProgress,
   dueWords,
@@ -173,6 +174,12 @@ export default function TodayFeed() {
           badge={recentMastered.count}
         />
       )}
+
+      {/* ─── Daily Pulse — one fresh sentence per day at user's HSK
+            level. Sits in the feed as a card; no new layout. First-
+            of-its-kind "live content" surface; if Duolingo's weakness
+            is static content, this is exactly where we exploit it. ─── */}
+      <DailyPulseCard level={level} />
 
       {/* ─── 3. Mò Mò letter — always there, daily content ─── */}
       <FeedCard
