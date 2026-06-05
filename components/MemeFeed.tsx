@@ -85,8 +85,13 @@ export default function MemeFeed() {
 
   return (
     <div
-      className="fixed inset-0 bg-foreground"
-      style={{ overscrollBehavior: "contain" }}
+      className="fixed inset-0"
+      style={{
+        overscrollBehavior: "contain",
+        // Deep ink, not pure black — has a touch of warmth so the cinnabar
+        // accent reads as "墨" not "midnight UI".
+        background: "#0e1018",
+      }}
     >
       {/* Floating header — Back + progress */}
       <div
@@ -103,6 +108,20 @@ export default function MemeFeed() {
           </div>
         </div>
       </div>
+
+      {/* Global keyframes for the feed — declared once on the root so
+          every slide can reference memeStampIn / memeBob without each
+          component re-injecting its own scoped sheet. */}
+      <style jsx global>{`
+        @keyframes memeStampIn {
+          0%   { opacity: 0; transform: translateY(8px) scale(0.985); filter: blur(2px); }
+          100% { opacity: 1; transform: translateY(0)   scale(1);     filter: blur(0); }
+        }
+        @keyframes memeBob {
+          0%, 100% { transform: translateY(0); }
+          50%      { transform: translateY(-4px); }
+        }
+      `}</style>
 
       {/* Vertical scroll-snap feed */}
       <div
@@ -145,116 +164,130 @@ function MemeSlide({
   isActive: boolean;
   isLast: boolean;
 }) {
+  // Layout: ONE full-bleed surface, no horizontal split. Either a video
+  // fills the entire screen (TikTok behaviour), or we render the
+  // calligraphy stamp. Text overlays the bottom third with a vertical
+  // gradient veil so it's readable but doesn't claim its own half. This
+  // kills the previous "PowerPoint with a colourful header" look the
+  // user called out as 非常丑.
   return (
-    <div className="absolute inset-0 flex flex-col">
-      {/* Top half — video or big-hanzi placeholder */}
-      <div
-        className="relative w-full overflow-hidden"
-        style={{ height: "58%", background: "color-mix(in srgb, var(--foreground) 90%, white 10%)" }}
-      >
-        {card.videoUrl ? (
-          <VideoPlayer url={card.videoUrl} isActive={isActive} />
-        ) : (
-          <PlaceholderVisual term={card.term} />
-        )}
-        {/* Soft gradient at the bottom edge so text underneath has
-            a clean handoff. */}
-        <div
-          aria-hidden
-          className="absolute bottom-0 left-0 right-0"
-          style={{
-            height: 80,
-            background:
-              "linear-gradient(0deg, var(--foreground) 0%, transparent 100%)",
-          }}
-        />
-      </div>
+    <div className="absolute inset-0">
+      {card.videoUrl ? (
+        <VideoPlayer url={card.videoUrl} isActive={isActive} />
+      ) : (
+        <CalligraphyStage term={card.term} />
+      )}
 
-      {/* Bottom half — meaning + example */}
+      {/* Bottom veil — fades from solid ink at the floor to transparent
+          at ~55% so the meme stamp on top can breathe. */}
       <div
-        className="relative flex-1 px-5 pt-4 pb-8 text-white"
+        aria-hidden
+        className="absolute left-0 right-0 bottom-0 pointer-events-none"
         style={{
-          background: "var(--foreground)",
-          paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)",
+          height: "55%",
+          background:
+            "linear-gradient(180deg, transparent 0%, rgba(14,16,24,0.55) 40%, rgba(14,16,24,0.92) 75%, #0e1018 100%)",
+        }}
+      />
+
+      {/* Caption block */}
+      <div
+        className="absolute left-0 right-0 bottom-0 px-5 text-white"
+        style={{
+          paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 28px)",
         }}
       >
-        <div
-          className="text-[10px] uppercase tracking-[0.32em] font-extrabold mb-1"
-          style={{ color: "rgba(255,182,108,0.85)" }}
-        >
-          梗 · slang
-        </div>
-        <div
-          className="font-hanzi mb-2"
-          style={{
-            fontSize: card.term.length <= 4 ? 40 : card.term.length <= 8 ? 30 : 22,
-            fontWeight: 800,
-            lineHeight: 1.05,
-            letterSpacing: "-0.02em",
-          }}
-        >
-          {card.term}
-        </div>
-
-        <div
-          className="font-hanzi text-xl leading-snug mb-1"
-          style={{ fontWeight: 600, color: "rgba(255,255,255,0.95)" }}
-        >
-          {card.meaning}
-        </div>
-        {card.meaningEn && (
+        <div className="max-w-md mx-auto">
+          {/* Eyebrow — restrained gold so it doesn't fight the stamp */}
           <div
-            className="text-[12px] italic leading-snug mb-3"
-            style={{ color: "rgba(255,255,255,0.55)" }}
+            className="text-[10px] uppercase tracking-[0.42em] font-bold mb-3"
+            style={{ color: "rgba(247,196,128,0.72)" }}
           >
-            {card.meaningEn}
+            梗  ·  slang
           </div>
-        )}
 
-        <div
-          className="rounded-xl px-3 py-2.5 text-[13px] leading-relaxed mb-1"
-          style={{
-            background: "rgba(255,255,255,0.08)",
-            border: "1px solid rgba(255,255,255,0.12)",
-          }}
-        >
-          {card.example}
-        </div>
-        {card.exampleEn && (
+          {/* Title — actual pinyin-style serif look, not the big rainbow
+              we had before */}
           <div
-            className="text-[11px] italic leading-relaxed mt-1.5"
-            style={{ color: "rgba(255,255,255,0.5)" }}
+            className="font-hanzi mb-1"
+            style={{
+              fontSize: card.term.length <= 3 ? 38 : card.term.length <= 8 ? 28 : 22,
+              fontWeight: 800,
+              lineHeight: 1.1,
+              letterSpacing: "-0.01em",
+              color: "white",
+            }}
           >
-            {card.exampleEn}
+            {card.term}
           </div>
-        )}
-
-        {/* Swipe hint */}
-        {!isLast && (
-          <div className="absolute bottom-4 left-0 right-0 text-center pointer-events-none">
+          {card.meaningEn && (
             <div
-              className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.32em] font-extrabold"
-              style={{ color: "rgba(255,255,255,0.4)" }}
+              className="text-[11px] italic leading-snug mb-3"
+              style={{ color: "rgba(255,255,255,0.5)" }}
             >
-              ↑ swipe up · 向上滑
+              {card.meaningEn}
             </div>
+          )}
+
+          {/* Plain-language meaning — no rounded card wrapper, just a
+              left-bar quote. Reads as caption, not a quiz card. */}
+          <div
+            className="font-hanzi text-[15px] leading-relaxed pl-3"
+            style={{
+              color: "rgba(255,255,255,0.92)",
+              borderLeft: "2px solid rgba(247,196,128,0.55)",
+              fontWeight: 500,
+            }}
+          >
+            {card.meaning}
           </div>
-        )}
-        {isLast && (
-          <div className="absolute bottom-6 left-0 right-0 text-center">
-            <Link
-              href="/game"
-              onClick={hapticSuccess}
-              className="inline-flex items-center justify-center h-11 px-6 rounded-full text-white text-sm font-extrabold tracking-tight"
-              style={{
-                background: "var(--cinnabar)",
-                boxShadow: "0 4px 0 var(--cinnabar-deep)",
-              }}
+
+          {/* Usage / origin — smaller, italic, muted. Hidden if it's the
+              same as the meaning, which can happen for shorter entries. */}
+          {card.example && card.example !== card.meaning && (
+            <div
+              className="font-hanzi text-[12.5px] leading-relaxed mt-3 pl-3"
+              style={{ color: "rgba(255,255,255,0.65)" }}
             >
-              All done ✓
-            </Link>
+              {card.example}
+            </div>
+          )}
+
+          {/* Footer row — swipe hint OR completion CTA */}
+          <div className="mt-5 flex items-center justify-between">
+            {!isLast ? (
+              <div
+                className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.34em] font-bold"
+                style={{ color: "rgba(255,255,255,0.35)" }}
+              >
+                <span
+                  aria-hidden
+                  style={{
+                    display: "inline-block",
+                    animation: "memeBob 1.6s ease-in-out infinite",
+                  }}
+                >
+                  ↑
+                </span>
+                swipe up
+              </div>
+            ) : (
+              <Link
+                href="/game"
+                onClick={hapticSuccess}
+                className="inline-flex items-center justify-center h-11 px-6 rounded-full text-white text-sm font-extrabold tracking-tight"
+                style={{
+                  background: "var(--cinnabar)",
+                  boxShadow: "0 4px 0 var(--cinnabar-deep)",
+                }}
+              >
+                All done ✓
+              </Link>
+            )}
+            {/* Spacer so the swipe-up sits left even without a CTA */}
+            <span />
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
@@ -306,67 +339,87 @@ function VideoPlayer({ url, isActive }: { url: string; isActive: boolean }) {
   );
 }
 
-/** When no video is wired up, show a big animated hanzi visual.
- *  Cycles through soft warm gradients so each slide still feels
- *  distinct. Bare-minimum filler so the feed never reads as broken. */
-function PlaceholderVisual({ term }: { term: string }) {
-  // Deterministic gradient per term so it's stable across renders
-  const hue = (term.charCodeAt(0) * 13) % 360;
+/**
+ * No-video state — a calligraphy stage. The term is hand-set in
+ * Ma Shan Zheng cursive, centred high on a deep-ink ground, with a
+ * cinnabar 闲章 (seal) underneath that says 墨梗 — like a real ink
+ * painting where the artist stamps a personal mark.
+ *
+ * Replaces the previous rainbow-gradient blobs the user called out
+ * as "非常丑". This version reads as art, not as filler.
+ */
+function CalligraphyStage({ term }: { term: string }) {
   return (
     <div
       className="absolute inset-0 grid place-items-center overflow-hidden"
       style={{
-        background: `radial-gradient(circle at 50% 40%, hsl(${hue}, 70%, 32%) 0%, hsl(${hue}, 60%, 18%) 70%, var(--foreground) 100%)`,
+        background:
+          // Ink wash: subtle radial highlight off-centre top so the
+          // composition has air. Pure flat black would feel like a
+          // loading state, the wash makes it feel painted.
+          "radial-gradient(ellipse at 40% 30%, #1a1d2a 0%, #0e1018 70%)",
       }}
     >
-      {/* Drifting decorative blobs */}
-      <span
-        aria-hidden
-        className="absolute"
-        style={{
-          width: 240,
-          height: 240,
-          borderRadius: 999,
-          background: `radial-gradient(circle, hsl(${(hue + 40) % 360}, 70%, 55%) 0%, transparent 70%)`,
-          opacity: 0.4,
-          top: "10%",
-          left: "-10%",
-          animation: "meme-drift 9s ease-in-out infinite",
-        }}
-      />
-      <span
-        aria-hidden
-        className="absolute"
-        style={{
-          width: 200,
-          height: 200,
-          borderRadius: 999,
-          background: `radial-gradient(circle, hsl(${(hue + 280) % 360}, 70%, 55%) 0%, transparent 70%)`,
-          opacity: 0.35,
-          bottom: "5%",
-          right: "-5%",
-          animation: "meme-drift 11s ease-in-out infinite reverse",
-        }}
-      />
+      {/* Paper-grain veil — barely-visible noise so the surface doesn't
+          look like a plastic UI panel. */}
       <div
-        className="relative text-white text-center px-6"
+        aria-hidden
+        className="absolute inset-0 opacity-[0.08] pointer-events-none"
         style={{
+          background:
+            "repeating-linear-gradient(45deg, rgba(255,255,255,0.6) 0 1px, transparent 1px 4px)",
+          mixBlendMode: "overlay",
+        }}
+      />
+
+      {/* The stamp itself — the term in cursive, sitting above the upper
+          third so the bottom veil + caption have room. */}
+      <div
+        className="absolute left-0 right-0 text-center px-8"
+        style={{
+          top: "22%",
           fontFamily: "var(--font-hanzi-script), 'Ma Shan Zheng', serif",
-          fontWeight: 600,
-          fontSize: term.length <= 4 ? 96 : term.length <= 8 ? 72 : 52,
-          letterSpacing: "-0.04em",
-          lineHeight: 1.05,
-          textShadow: "0 8px 24px rgba(0,0,0,0.4)",
+          fontWeight: 400,
+          fontSize: term.length <= 3 ? 132 : term.length <= 5 ? 96 : term.length <= 8 ? 72 : 52,
+          letterSpacing: term.length <= 3 ? "-0.02em" : "0.04em",
+          lineHeight: 1.0,
+          color: "rgba(255,250,240,0.95)",
+          // Slight glow so the cursive feels hand-painted, not screen-rendered.
+          textShadow: "0 2px 32px rgba(247,196,128,0.18), 0 0 1px rgba(255,255,255,0.08)",
+          animation: "memeStampIn 600ms cubic-bezier(.16,.84,.34,1) both",
         }}
       >
         {term}
       </div>
-      <style jsx>{`
-        @keyframes meme-drift {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          50%      { transform: translate(10%, -8%) scale(1.08); }
-        }
-      `}</style>
+
+      {/* Cinnabar seal — a tiny square chop under the calligraphy, the
+          same way a Chinese painter signs their work. Permanent visual
+          identity for the feed, also reinforces the brand colour. */}
+      <div
+        className="absolute left-1/2 -translate-x-1/2 grid place-items-center"
+        style={{
+          top: "55%",
+          width: 38,
+          height: 38,
+          background: "var(--cinnabar, #c8362d)",
+          color: "white",
+          fontFamily: "var(--font-hanzi-script), 'Ma Shan Zheng', serif",
+          fontSize: 20,
+          fontWeight: 500,
+          letterSpacing: 0,
+          borderRadius: 3,
+          boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.18), 0 2px 12px rgba(200,54,45,0.3)",
+          transform: "translateX(-50%) rotate(-2deg)",
+          opacity: 0.92,
+        }}
+        aria-hidden
+      >
+        墨
+      </div>
+
+      {/* keyframes are declared on the root MemeFeed as global so the
+          swipe-up indicator (lives in a sibling component) can use
+          memeBob without re-declaring. */}
     </div>
   );
 }
