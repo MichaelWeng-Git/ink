@@ -9,6 +9,10 @@ import { recordLens } from "@/lib/lens-history";
 import Image from "next/image";
 
 type Result = {
+  // "object" → user shot a thing, hanzi is the noun + example sentence
+  // "translate" → user shot a Chinese sign / menu, hanzi is the printed
+  // text + en is the translation + example may carry the full passage
+  kind?: "object" | "translate";
   hanzi: string;
   pinyin: string;
   en: string;
@@ -204,11 +208,26 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
 function ResultCard({ result }: { result: Result }) {
   const wordTones = splitPinyin(result.pinyin);
   const exTones = splitPinyin(result.example.pinyin);
+  const isTranslate = result.kind === "translate";
   return (
     <div
       className="rounded-3xl p-5 bg-surface"
       style={{ border: "1px solid var(--border)" }}
     >
+      {/* Translate mode gets a small badge so the user knows the app
+          read text rather than identified an object. Object mode is
+          the default — no badge. */}
+      {isTranslate && (
+        <div
+          className="inline-flex items-center gap-1.5 mb-3 text-[10px] uppercase tracking-[0.28em] font-extrabold px-2.5 py-1 rounded-full"
+          style={{
+            background: "color-mix(in oklab, var(--cinnabar) 12%, transparent)",
+            color: "var(--cinnabar-deep)",
+          }}
+        >
+          译  ·  Translation
+        </div>
+      )}
       <button
         type="button"
         onClick={() => speak(result.hanzi)}
@@ -216,8 +235,17 @@ function ResultCard({ result }: { result: Result }) {
         aria-label="Play pronunciation"
       >
         <div
-          className="font-hanzi text-5xl leading-none mb-2"
-          style={{ fontWeight: 500 }}
+          className="font-hanzi leading-snug mb-2"
+          style={{
+            // Translate mode often returns 5-20 characters — at 5xl
+            // they'd overflow. Step down based on text length.
+            fontSize: isTranslate
+              ? result.hanzi.length > 30 ? 22
+                : result.hanzi.length > 15 ? 28
+                : 36
+              : 48,
+            fontWeight: isTranslate ? 600 : 500,
+          }}
         >
           {result.hanzi}
         </div>
@@ -233,16 +261,18 @@ function ResultCard({ result }: { result: Result }) {
             </span>
           ))}
         </div>
-        <div className="text-sm text-muted-foreground">{result.en}</div>
+        <div className={isTranslate ? "text-base text-foreground/85 leading-snug" : "text-sm text-muted-foreground"}>
+          {isTranslate ? `"${result.en}"` : result.en}
+        </div>
       </button>
 
-      {result.example.hanzi && (
+      {result.example.hanzi && result.example.hanzi !== result.hanzi && (
         <div
           className="mt-4 pt-4"
           style={{ borderTop: "1px dashed var(--border)" }}
         >
           <div className="text-[10px] uppercase tracking-[0.22em] font-bold text-muted-foreground mb-2">
-            Example
+            {isTranslate ? "Full text" : "Example"}
           </div>
           <button
             type="button"
@@ -250,7 +280,13 @@ function ResultCard({ result }: { result: Result }) {
             className="press text-left w-full"
             aria-label="Play example"
           >
-            <div className="font-hanzi text-xl leading-snug mb-1.5">
+            <div
+              className="font-hanzi leading-snug mb-1.5"
+              style={{
+                fontSize: isTranslate && result.example.hanzi.length > 60 ? 16 : 20,
+                fontWeight: isTranslate ? 500 : 400,
+              }}
+            >
               {result.example.hanzi}
             </div>
             <div className="text-sm mb-0.5">
