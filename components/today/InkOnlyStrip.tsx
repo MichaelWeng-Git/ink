@@ -33,7 +33,7 @@ const FEATURES: {
     iconColor: "white",
     iconBg: "var(--plum)",
     label: "Mò Mò chat",
-    sub: "Voice AI · 语音",
+    sub: "Voice AI",
   },
   {
     href: "/duel",
@@ -41,7 +41,7 @@ const FEATURES: {
     iconColor: "white",
     iconBg: "var(--cinnabar)",
     label: "Ranked duel",
-    sub: "段位赛 · 青铜→墨",
+    sub: "Climb the ranks",
   },
   {
     href: "/work",
@@ -49,7 +49,7 @@ const FEATURES: {
     iconColor: "white",
     iconBg: "var(--apricot)",
     label: "Tea shop",
-    sub: "老王茶馆 · roleplay",
+    sub: "Roleplay scenario",
   },
   {
     href: "/write",

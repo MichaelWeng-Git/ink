@@ -93,7 +93,7 @@ export default function DailyChallengeStrip() {
             Daily challenge
           </div>
           <div className="text-base font-extrabold tracking-tight truncate">
-            {mounted ? `${label.zh} · ${label.en}` : "Today's round"}
+            {mounted ? label.en : "Today's round"}
           </div>
           <div className="text-[11px] text-white/75 truncate">
             One round · resets in {mounted ? resetIn : "0h 0m"}

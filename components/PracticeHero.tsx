@@ -29,7 +29,7 @@ export default function PracticeHero() {
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0 flex-1">
           <div className="text-[11px] uppercase tracking-[0.22em] text-white/75 mb-3 font-bold">
-            练 · Practice · ~5 min
+            Practice · ~5 min
           </div>
 
           <h2 className="text-3xl sm:text-[36px] font-extrabold tracking-tight leading-tight mb-3">

@@ -80,7 +80,7 @@ export default function StatsRail() {
       <div className="flex items-baseline gap-3 mb-1">
         <div className="text-4xl font-extrabold tabular-nums leading-none">{known}</div>
         <div className="text-[10px] uppercase tracking-[0.22em] font-bold text-muted-foreground">
-          词汇 · known
+          Vocabulary
         </div>
       </div>
       <div className="flex items-baseline gap-3 mt-3 pt-3" style={{ borderTop: "1px dashed var(--border)" }}>
@@ -91,7 +91,7 @@ export default function StatsRail() {
           {due}
         </div>
         <div className="text-[10px] uppercase tracking-[0.22em] font-bold text-muted-foreground">
-          复习 · due
+          Due to review
         </div>
       </div>
 
@@ -99,7 +99,7 @@ export default function StatsRail() {
       <div className="mt-5 pt-5" style={{ borderTop: "1px dashed var(--border)" }}>
         <div className="flex items-baseline justify-between mb-2">
           <div className="text-[10px] uppercase tracking-[0.22em] font-bold text-muted-foreground">
-            7 天 · activity
+            7-day activity
           </div>
           <div className="text-[10px] font-bold tabular-nums text-muted-foreground">
             {weekTotal} cards
@@ -131,7 +131,7 @@ export default function StatsRail() {
       {/* Duel rank — single line, no gradient card */}
       <div className="mt-5 pt-5" style={{ borderTop: "1px dashed var(--border)" }}>
         <div className="text-[10px] uppercase tracking-[0.22em] font-bold text-muted-foreground mb-1">
-          段位 · rank
+          Rank
         </div>
         <div className="text-lg font-extrabold tracking-tight">
           {rankZh}

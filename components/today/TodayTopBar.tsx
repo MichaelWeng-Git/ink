@@ -100,7 +100,7 @@ export default function TodayTopBar() {
           {name ? `, ${name}` : ""}.
         </div>
         <div className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground font-bold mt-0.5">
-          第 {dayCount} 天 · Day {dayCount}
+          Day {dayCount}
         </div>
       </div>
     </div>

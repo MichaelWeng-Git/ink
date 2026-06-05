@@ -53,6 +53,21 @@ import {
   readWork,
   type WorkState,
 } from "@/lib/work-state";
+import {
+  getAllLensEntries,
+  setAllLensEntries,
+  mergeLensHistories,
+  type LensEntry,
+} from "@/lib/lens-history";
+import {
+  getStreakRecord,
+  setStreakRecord,
+  mergeStreakRecords,
+} from "@/lib/streak";
+import {
+  getAllPlays,
+  setAllPlays,
+} from "@/lib/game-plays";
 import { setSyncStatus } from "@/lib/sync-status";
 
 // ─── Bundle shape ─────────────────────────────────────────────────────────
@@ -63,11 +78,17 @@ type Bundle = {
   placement?: Placement;
   onboarding?: OnboardingState;
   work?: WorkState;
+  // v3 additions — user reported losing these on re-login. All three
+  // were on-device-only; now they ride in the cloud bundle so a new
+  // device signing in inherits the full history.
+  lens?: LensEntry[];
+  streak?: { days: string[] };
+  gamePlays?: Record<string, number>;
   /** Schema version — bump if the merge semantics change */
   v?: number;
 };
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const emptyProgress: Progress = {
   words: {},
@@ -213,6 +234,9 @@ function readLocalBundle(): Bundle {
     placement: readPlacement(),
     onboarding: getOnboarding() ?? undefined,
     work: readWork(),
+    lens: getAllLensEntries(),
+    streak: getStreakRecord(),
+    gamePlays: getAllPlays(),
   };
 }
 
@@ -239,6 +263,26 @@ function writeLocalBundle(b: Bundle) {
       window.dispatchEvent(new Event("ink:work"));
     } catch {}
   }
+  // v3 — restore the three new stores from the merged bundle so the
+  // user sees their captures, streak, and play counts immediately
+  // after a sign-in on a fresh device.
+  if (b.lens) setAllLensEntries(b.lens);
+  if (b.streak) setStreakRecord(b.streak);
+  if (b.gamePlays) setAllPlays(b.gamePlays);
+}
+
+function mergeGamePlays(
+  a: Record<string, number> | undefined,
+  b: Record<string, number> | undefined,
+): Record<string, number> {
+  // Per-game counts — take the MAX across devices. You don't lose plays
+  // when you sign in elsewhere, and concurrent plays on two devices
+  // converge to the higher count rather than getting silently halved.
+  const out: Record<string, number> = { ...(a ?? {}) };
+  for (const [k, v] of Object.entries(b ?? {})) {
+    out[k] = Math.max(out[k] ?? 0, v);
+  }
+  return out;
 }
 
 function mergeBundle(local: Bundle, remote: Bundle): Bundle {
@@ -249,6 +293,9 @@ function mergeBundle(local: Bundle, remote: Bundle): Bundle {
     placement: mergePlacement(local.placement, remote.placement),
     onboarding: mergeOnboarding(local.onboarding, remote.onboarding),
     work: mergeWork(local.work, remote.work),
+    lens: mergeLensHistories(local.lens, remote.lens),
+    streak: mergeStreakRecords(local.streak, remote.streak),
+    gamePlays: mergeGamePlays(local.gamePlays, remote.gamePlays),
   };
 }
 
@@ -362,6 +409,10 @@ export function startSync(): () => void {
     "ink:placement",
     "ink:onboarding",
     "ink:work",
+    // v3 — push when any of the newly-synced stores changes.
+    "ink:lens-history",
+    "ink:streak",
+    "ink:game-plays",
   ];
   for (const ev of events) window.addEventListener(ev, handler);
 

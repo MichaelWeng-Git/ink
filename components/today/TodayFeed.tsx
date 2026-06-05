@@ -189,7 +189,7 @@ export default function TodayFeed() {
         href="/challenge"
         icon="挑"
         tint="apricot"
-        kicker={`挑战 · ${todayChallengeLabel}`}
+        kicker={todayChallengeLabel}
         title="Daily challenge"
         sub={mounted ? `Resets in ${resetIn}` : "One quick round, daily"}
       />

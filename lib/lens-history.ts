@@ -54,6 +54,33 @@ function write(entries: LensEntry[]) {
   }
 }
 
+/** Sync layer hooks — return all entries and overwrite with a merged
+ *  remote snapshot. Lets the cloud-sync bundle carry Lens history
+ *  across devices so a fresh sign-in restores past captures. */
+export function getAllLensEntries(): LensEntry[] {
+  return read();
+}
+
+export function setAllLensEntries(entries: LensEntry[]): void {
+  write(entries.slice(-MAX_ENTRIES));
+}
+
+/** Merge two histories — dedupe by hanzi, keep the newer ts. */
+export function mergeLensHistories(
+  a: LensEntry[] | undefined,
+  b: LensEntry[] | undefined,
+): LensEntry[] {
+  const byHanzi = new Map<string, LensEntry>();
+  for (const e of a ?? []) byHanzi.set(e.hanzi, e);
+  for (const e of b ?? []) {
+    const cur = byHanzi.get(e.hanzi);
+    if (!cur || e.ts > cur.ts) byHanzi.set(e.hanzi, e);
+  }
+  return Array.from(byHanzi.values())
+    .sort((x, y) => x.ts - y.ts)
+    .slice(-MAX_ENTRIES);
+}
+
 export function recordLens(entry: Omit<LensEntry, "id" | "ts">) {
   const list = read();
   const next: LensEntry = {

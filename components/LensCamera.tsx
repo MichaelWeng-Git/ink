@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, RefreshCw } from "lucide-react";
 import { splitPinyin, toneColor } from "@/lib/pinyin";
 import { speak } from "@/lib/speak";
@@ -28,7 +28,7 @@ type Result = {
  *   3. Upload to /api/identify (OpenAI GPT-4o-mini vision)
  *   4. Render result card with audio + retry buttons
  */
-export default function LensCamera() {
+export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,6 +39,19 @@ export default function LensCamera() {
     hapticTap();
     fileRef.current?.click();
   };
+
+  // Auto-open the OS camera on first mount when invoked from the
+  // /lens entry. iOS Safari is finicky about input.click() without a
+  // user gesture — but navigating here counts as one, and the click
+  // dispatches within the same task, so it usually works. If the OS
+  // blocks it, the big "Take a photo" button below is right there.
+  useEffect(() => {
+    if (!autoOpen) return;
+    const id = setTimeout(() => {
+      try { fileRef.current?.click(); } catch {}
+    }, 60);
+    return () => clearTimeout(id);
+  }, [autoOpen]);
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

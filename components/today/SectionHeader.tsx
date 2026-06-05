@@ -252,7 +252,7 @@ function LevelPicker({
                       Section {c.level} · {label.en}
                     </div>
                     <div className="text-sm font-extrabold tracking-tight truncate">
-                      HSK {c.level} · {c.chineseLabel.split(" · ")[0]}
+                      HSK {c.level}
                     </div>
                     <div className="text-[11px] text-muted-foreground italic truncate">
                       {label.difficulty}

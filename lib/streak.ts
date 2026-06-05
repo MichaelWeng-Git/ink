@@ -64,6 +64,31 @@ function write(s: Stored) {
   } catch {}
 }
 
+/** Sync layer hooks — read the raw streak record, merge two records by
+ *  union of their day-sets, then write the merged days back. Lets the
+ *  cloud-sync bundle carry "I studied on these dates" across devices
+ *  so signing in on a new phone preserves the user's run. */
+export function getStreakRecord(): { days: string[] } {
+  return read();
+}
+
+export function setStreakRecord(record: { days: string[] }): void {
+  // De-dupe + sort just in case a remote sneaks in stale entries.
+  const set = new Set(record.days);
+  const merged = Array.from(set).sort();
+  write({ days: merged.slice(-400) });
+}
+
+export function mergeStreakRecords(
+  a: { days: string[] } | undefined,
+  b: { days: string[] } | undefined,
+): { days: string[] } {
+  const set = new Set<string>();
+  for (const d of a?.days ?? []) set.add(d);
+  for (const d of b?.days ?? []) set.add(d);
+  return { days: Array.from(set).sort().slice(-400) };
+}
+
 /** Walk backward from today through consecutive days present in `days`. */
 export function getStreak(): number {
   const { days } = read();
