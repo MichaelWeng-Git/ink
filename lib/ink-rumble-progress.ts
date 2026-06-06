@@ -48,10 +48,16 @@ export function highestUnlocked(): number {
   return Math.max(0, read() + 1);
 }
 
-/** Mark level `idx` as cleared. No-op if already past it. */
+/** Mark level `idx` as cleared. No-op if already past it. Rewards 20
+ *  Vault coins on a genuinely NEW clear (not on a re-play). */
 export function markCleared(idx: number): void {
   const cur = read();
-  if (idx > cur) write(idx);
+  if (idx > cur) {
+    write(idx);
+    if (typeof window !== "undefined") {
+      void import("@/lib/wallet").then((m) => m.creditCoins(20)).catch(() => {});
+    }
+  }
 }
 
 /** Subscribe to changes — list view re-renders when a clear lands. */

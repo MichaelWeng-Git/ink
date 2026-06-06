@@ -103,15 +103,21 @@ export function getStreak(): number {
   return count;
 }
 
-/** Record activity for today. Returns the new streak count. */
+/** Record activity for today. Returns the new streak count. Awards
+ *  10 Vault coins the FIRST time a new day is logged, so the daily
+ *  habit loop pays for itself. */
 export function recordActivity(): number {
   const s = read();
   const today = todayStr();
   if (s.days[s.days.length - 1] !== today) {
     s.days.push(today);
-    // Cap memory at 365 days — only last year matters for "current" streak.
     if (s.days.length > 400) s.days = s.days.slice(-400);
     write(s);
+    // Dynamic import to avoid a hard cycle (streak ↔ wallet) at module
+    // load time. wallet.ts is client-only so we gate on typeof window.
+    if (typeof window !== "undefined") {
+      void import("@/lib/wallet").then((m) => m.creditCoins(10)).catch(() => {});
+    }
   }
   return getStreak();
 }

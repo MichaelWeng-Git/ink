@@ -68,6 +68,16 @@ import {
   getAllPlays,
   setAllPlays,
 } from "@/lib/game-plays";
+import {
+  getWalletSnapshot,
+  setWalletSnapshot,
+  mergeWallets,
+} from "@/lib/wallet";
+import {
+  getInventorySnapshot,
+  setInventorySnapshot,
+  mergeInventories,
+} from "@/lib/inventory";
 import { setSyncStatus } from "@/lib/sync-status";
 
 // ─── Bundle shape ─────────────────────────────────────────────────────────
@@ -84,11 +94,18 @@ type Bundle = {
   lens?: LensEntry[];
   streak?: { days: string[] };
   gamePlays?: Record<string, number>;
+  // v4 additions — Vault economy. Coins survive devices; outfit
+  // collection + equipped slot do too. Without these, a user could
+  // grind coins on phone A, open packs, then sign in on phone B and
+  // see an empty closet — that's exactly the "history disappears"
+  // bug we already fixed for lessons & rumble.
+  wallet?: number;
+  inventory?: { owned: string[]; equipped: string | null };
   /** Schema version — bump if the merge semantics change */
   v?: number;
 };
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 const emptyProgress: Progress = {
   words: {},
@@ -237,6 +254,8 @@ function readLocalBundle(): Bundle {
     lens: getAllLensEntries(),
     streak: getStreakRecord(),
     gamePlays: getAllPlays(),
+    wallet: getWalletSnapshot(),
+    inventory: getInventorySnapshot(),
   };
 }
 
@@ -269,6 +288,9 @@ function writeLocalBundle(b: Bundle) {
   if (b.lens) setAllLensEntries(b.lens);
   if (b.streak) setStreakRecord(b.streak);
   if (b.gamePlays) setAllPlays(b.gamePlays);
+  // v4 — Vault economy.
+  if (typeof b.wallet === "number") setWalletSnapshot(b.wallet);
+  if (b.inventory) setInventorySnapshot(b.inventory);
 }
 
 function mergeGamePlays(
@@ -296,6 +318,8 @@ function mergeBundle(local: Bundle, remote: Bundle): Bundle {
     lens: mergeLensHistories(local.lens, remote.lens),
     streak: mergeStreakRecords(local.streak, remote.streak),
     gamePlays: mergeGamePlays(local.gamePlays, remote.gamePlays),
+    wallet: mergeWallets(local.wallet, remote.wallet),
+    inventory: mergeInventories(local.inventory, remote.inventory),
   };
 }
 
@@ -413,6 +437,9 @@ export function startSync(): () => void {
     "ink:lens-history",
     "ink:streak",
     "ink:game-plays",
+    // v4 — Vault economy.
+    "ink:wallet",
+    "ink:inventory",
   ];
   for (const ev of events) window.addEventListener(ev, handler);
 

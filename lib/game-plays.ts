@@ -33,9 +33,11 @@ export function recordPlay(id: string): void {
     const p = read();
     p[id] = (p[id] ?? 0) + 1;
     localStorage.setItem(KEY, JSON.stringify(p));
-    // Notify subscribers (sync layer reads this to push counts to the
-    // cloud so play counts survive a re-login on a new device).
     window.dispatchEvent(new Event(EVT));
+    // Reward: +3 coins per play, capped at 30/day so the user can't
+    // farm by tapping a game tile in a loop. Dynamic import keeps
+    // game-plays.ts from depending on wallet.ts at module-load.
+    void import("@/lib/wallet").then((m) => m.creditCoinsCapped(3, "gamePlay", 30)).catch(() => {});
   } catch {}
 }
 

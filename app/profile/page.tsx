@@ -42,6 +42,17 @@ export default function ProfileHub() {
       {/* === COLLECTION === */}
       <SectionHeading title="Collection" />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+        {/* Vault — coin balance + Mò Mò outfit pack. Sits at the top
+            of Collection because it's the new earn-and-spend hub. Per
+            the IA discipline: ONE new tile, no new section, no new
+            tab. Everything lives under /profile/vault. */}
+        <OptionTile
+          href="/profile/vault"
+          hanzi="金"
+          label="Vault"
+          sub="Coins · Mò Mò outfits."
+          tint="apricot"
+        />
         <OptionTile
           href="/profile/words"
           hanzi="字"
@@ -54,7 +65,7 @@ export default function ProfileHub() {
           hanzi="章"
           label="Tier & medals"
           sub="Your battle frame and achievements."
-          tint="apricot"
+          tint="plum"
         />
       </div>
 
