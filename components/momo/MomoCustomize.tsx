@@ -1,7 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import InkBuddy from "@/components/InkBuddy";
 import { useMomoPrefs, type MomoPrefs } from "@/lib/momo-store";
+import { useInventory, equipOutfit } from "@/lib/inventory";
+import { OUTFITS, RARITY_COLOR, RARITY_LABEL, outfitById } from "@/lib/outfits";
+import { OutfitGlyph } from "@/components/OutfitGlyphs";
+import { hapticTap } from "@/lib/haptic";
 
 /**
  * Customize tab — pick Mò Mò's color and conversational tone.
@@ -119,18 +124,188 @@ export default function MomoCustomize() {
         </div>
       </section>
 
-      {/* Outfits — placeholder for the future */}
-      <section>
-        <div className="text-[10px] uppercase tracking-[0.22em] font-extrabold text-muted-foreground mb-3 px-1">
+      {/* Outfits — real inventory now. Pulled from the Vault pack
+          system. User: "卡包里抽中的装扮，那个 outfit 就放在陌陌那
+          一页的最下面". Tap an owned outfit to equip; tap again to
+          unequip. Empty state nudges toward /profile/vault. */}
+      <OutfitsSection />
+    </div>
+  );
+}
+
+/**
+ * Owned outfits grid + equip control. Lives at the bottom of the
+ * Mò Mò Customize tab — same spot the user wears the gear they
+ * pulled from the Vault pack.
+ */
+function OutfitsSection() {
+  const inv = useInventory();
+  const owned = inv.owned
+    .map((id) => outfitById(id))
+    .filter((o): o is NonNullable<ReturnType<typeof outfitById>> => !!o);
+  const equippedOutfit = inv.equipped ? outfitById(inv.equipped) : null;
+
+  return (
+    <section>
+      <div className="flex items-baseline justify-between mb-3 px-1">
+        <div className="text-[10px] uppercase tracking-[0.22em] font-extrabold text-muted-foreground">
           Outfits
         </div>
+        <div className="text-[10px] font-bold tabular-nums text-muted-foreground">
+          {owned.length} / {OUTFITS.length}
+        </div>
+      </div>
+
+      {owned.length === 0 ? (
         <div
-          className="rounded-2xl bg-surface p-5 text-center text-sm text-muted-foreground"
+          className="rounded-2xl bg-surface p-5 text-center"
           style={{ border: "1px dashed var(--border)" }}
         >
-          Coming soon — hats, scarves, brush poses.
+          <p className="text-sm text-muted-foreground leading-relaxed mb-4">
+            No outfits yet. Open a pack in the Vault to start your closet.
+          </p>
+          <Link
+            href="/profile/vault"
+            className="press inline-flex items-center justify-center h-10 px-5 rounded-full text-white text-sm font-extrabold tracking-tight"
+            style={{
+              background: "var(--cinnabar)",
+              boxShadow: "0 4px 0 var(--cinnabar-deep)",
+            }}
+          >
+            Open Vault →
+          </Link>
         </div>
-      </section>
-    </div>
+      ) : (
+        <>
+          {equippedOutfit && (
+            <div
+              className="rounded-2xl p-3 mb-3 flex items-center gap-3"
+              style={{
+                background:
+                  "color-mix(in oklab, " +
+                  equippedOutfit.tint +
+                  " 8%, var(--surface))",
+                border: `1px solid ${equippedOutfit.tint}`,
+              }}
+            >
+              <span
+                className="grid place-items-center rounded-xl shrink-0"
+                style={{
+                  width: 44,
+                  height: 44,
+                  background: equippedOutfit.tint,
+                  color: "white",
+                }}
+                aria-hidden
+              >
+                <OutfitGlyph id={equippedOutfit.id} size={34} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div
+                  className="text-[10px] uppercase tracking-[0.32em] font-extrabold"
+                  style={{
+                    color: RARITY_COLOR[equippedOutfit.rarity].deep,
+                  }}
+                >
+                  Wearing
+                </div>
+                <div className="text-sm font-extrabold tracking-tight truncate">
+                  {equippedOutfit.name}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  equipOutfit(null);
+                }}
+                className="press shrink-0 h-8 px-3 rounded-full text-[11px] font-extrabold tracking-tight"
+                style={{
+                  background: "var(--background)",
+                  border: "1.5px solid var(--border)",
+                  color: "var(--foreground)",
+                }}
+              >
+                Take off
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+            {owned.map((o) => {
+              const isEquipped = inv.equipped === o.id;
+              const rc = RARITY_COLOR[o.rarity];
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    equipOutfit(isEquipped ? null : o.id);
+                  }}
+                  className="press rounded-2xl p-2.5 text-center relative transition-shadow"
+                  style={{
+                    background: "var(--surface)",
+                    border: isEquipped
+                      ? `2px solid ${rc.base}`
+                      : "1px solid var(--border)",
+                    boxShadow: isEquipped
+                      ? `0 4px 0 ${rc.deep}`
+                      : "0 2px 4px -2px var(--border)",
+                    aspectRatio: "1 / 1",
+                  }}
+                  aria-label={
+                    isEquipped ? `Unequip ${o.name}` : `Equip ${o.name}`
+                  }
+                >
+                  <div
+                    className="mx-auto grid place-items-center rounded-xl mb-1"
+                    style={{
+                      width: 42,
+                      height: 42,
+                      background: o.tint,
+                      color: "white",
+                    }}
+                  >
+                    <OutfitGlyph id={o.id} size={32} />
+                  </div>
+                  <div
+                    className="text-[10px] font-extrabold tracking-tight truncate"
+                    style={{ color: "var(--foreground)" }}
+                  >
+                    {o.name}
+                  </div>
+                  {isEquipped && (
+                    <span
+                      className="absolute top-1 right-1 text-[8px] uppercase tracking-[0.18em] font-extrabold px-1.5 py-0.5 rounded-full"
+                      style={{ background: rc.base, color: "white" }}
+                    >
+                      On
+                    </span>
+                  )}
+                  {!isEquipped && (
+                    <span
+                      className="absolute top-1 right-1 text-[8px] uppercase tracking-[0.18em] font-extrabold"
+                      style={{ color: rc.deep }}
+                    >
+                      {RARITY_LABEL[o.rarity].charAt(0)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-4 text-center">
+            <Link
+              href="/profile/vault"
+              className="text-[11px] font-bold underline underline-offset-4 text-muted-foreground hover:text-foreground"
+            >
+              Get more outfits in the Vault →
+            </Link>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
