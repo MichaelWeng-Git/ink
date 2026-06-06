@@ -17,6 +17,7 @@ import {
   type Outfit,
 } from "@/lib/outfits";
 import { hapticTap, hapticTriumph, hapticError } from "@/lib/haptic";
+import { OutfitGlyph, OutfitLockGlyph } from "@/components/OutfitGlyphs";
 
 /**
  * /profile/vault — the Mò Mò 装扮 vault. Three stacked sections, single
@@ -226,12 +227,37 @@ export default function Vault() {
                 }}
                 aria-label={owned ? (equipped ? `Unequip ${o.name}` : `Equip ${o.name}`) : `Locked: ${o.name}`}
               >
-                <div
-                  className="text-3xl sm:text-4xl mb-1"
-                  style={{ filter: owned ? undefined : "grayscale(1)" }}
-                  aria-hidden
-                >
-                  {owned ? o.glyph : "🔒"}
+                {/* Bespoke SVG glyph on the outfit's tint — replaces
+                    the old iOS emoji per user "那些 icon 不要用 iOS
+                    自带的". The colored backing chip lets the white
+                    SVG show through; locked tiles use the muted lock
+                    glyph on a neutral chip. */}
+                <div className="mb-1 flex justify-center" aria-hidden>
+                  {owned ? (
+                    <span
+                      className="grid place-items-center rounded-2xl"
+                      style={{
+                        width: 52,
+                        height: 52,
+                        background: o.tint,
+                        boxShadow: `0 4px 8px -2px ${rc.deep}`,
+                      }}
+                    >
+                      <OutfitGlyph id={o.id} size={42} />
+                    </span>
+                  ) : (
+                    <span
+                      className="grid place-items-center rounded-2xl"
+                      style={{
+                        width: 52,
+                        height: 52,
+                        background: "var(--muted)",
+                        border: "1px dashed var(--border)",
+                      }}
+                    >
+                      <OutfitLockGlyph size={32} />
+                    </span>
+                  )}
                 </div>
                 <div
                   className="text-[10px] font-extrabold tracking-tight truncate"
@@ -338,7 +364,9 @@ function RevealOverlay({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Big glyph */}
+        {/* Big bespoke SVG glyph on the outfit's tint backing — same
+            family as the small collection tile, just up-sized for the
+            reveal moment. */}
         <div
           className="mx-auto grid place-items-center mb-4"
           style={{
@@ -347,12 +375,11 @@ function RevealOverlay({
             borderRadius: 36,
             background: outfit.tint,
             color: "white",
-            fontSize: 78,
             boxShadow: `0 12px 22px -8px ${rc.deep}`,
           }}
           aria-hidden
         >
-          {outfit.glyph}
+          <OutfitGlyph id={outfit.id} size={104} />
         </div>
 
         <div
