@@ -89,6 +89,12 @@ export type RecipeSlot = {
   /** Optional override of the displayed Chinese label.
    *  Default uses ROLE_LABEL[role]. */
   labelOverride?: string;
+  /** Optional hanzi whitelist — if present, ONLY tiles whose hanzi is
+   *  in this list satisfy the slot. Otherwise the slot accepts any tile
+   *  of matching role. This is what stops a chain like 我学朋友 from
+   *  counting as a valid answer to 你喜欢什么 — the verb slot pins
+   *  itself to 喜欢/爱, not just "any verb". */
+  allow?: string[];
 };
 
 export type Mission = {
@@ -194,7 +200,10 @@ export const MISSIONS: Mission[] = [
     promptEn: "What do you like?",
     recipe: [
       { role: "subject" },
-      { role: "verb" },
+      // Verb must MEAN "like / love" — otherwise 我学朋友 passes the
+      // role check (verb-verb-object) and incorrectly counts as a
+      // valid answer (user-reported bug).
+      { role: "verb", allow: ["喜欢", "爱"] },
       { role: "object" },
     ],
     poolHanzi: [
@@ -211,7 +220,8 @@ export const MISSIONS: Mission[] = [
     promptEn: "Who are you?",
     recipe: [
       { role: "subject" },
-      { role: "verb" },
+      // Identification verbs only.
+      { role: "verb", allow: ["是", "叫"] },
       { role: "object" },
     ],
     poolHanzi: [
@@ -228,7 +238,8 @@ export const MISSIONS: Mission[] = [
     promptEn: "Where are you going?",
     recipe: [
       { role: "subject" },
-      { role: "verb" },
+      // Movement verbs only.
+      { role: "verb", allow: ["去", "要"] },
       { role: "place" },
     ],
     poolHanzi: [
@@ -245,7 +256,8 @@ export const MISSIONS: Mission[] = [
     promptEn: "Where do you want to go?",
     recipe: [
       { role: "subject" },
-      { role: "verb" },
+      // Intent / movement.
+      { role: "verb", allow: ["去", "要", "想"] },
       { role: "place" },
     ],
     poolHanzi: [
@@ -262,7 +274,8 @@ export const MISSIONS: Mission[] = [
     promptEn: "What do you want to eat?",
     recipe: [
       { role: "subject" },
-      { role: "verb" },
+      // Eating / drinking / wanting only.
+      { role: "verb", allow: ["吃", "喝", "想"] },
       { role: "object" },
     ],
     poolHanzi: [
@@ -299,18 +312,47 @@ export const ENEMIES: Enemy[] = [
 
 /** Resolve a mission's pool to actual Word objects, attaching a
  *  "decoy" role to tiles whose actual role isn't required by the
- *  recipe. Decoys are visually muted; including them in your sentence
+ *  recipe — OR whose role IS required but whose hanzi isn't in any
+ *  slot's `allow` whitelist for that role. The second case is what
+ *  visually demotes 学/吃/喝 in the "你喜欢什么" round so the player
+ *  can SEE that those verbs aren't valid answers, not just discover
+ *  it after chaining.
+ *
+ *  Decoys are visually muted and including them in your sentence
  *  costs damage. */
 export function resolvePool(mission: Mission): Word[] {
   const requiredRoles = new Set(mission.recipe.map((s) => s.role));
+  // For each role that appears in the recipe, build the union of all
+  // its allow lists across slots. A role with NO `allow` on any slot
+  // means "any tile of this role is fair game" (no constraint).
+  const allowByRole: Map<Role, Set<string> | null> = new Map();
+  for (const slot of mission.recipe) {
+    const existing = allowByRole.get(slot.role);
+    if (slot.allow) {
+      if (existing === null) {
+        // A previous slot of this role had no constraint → still none.
+        continue;
+      }
+      const merged = existing ?? new Set<string>();
+      for (const h of slot.allow) merged.add(h);
+      allowByRole.set(slot.role, merged);
+    } else {
+      // No constraint on this slot → effectively no constraint for the role.
+      allowByRole.set(slot.role, null);
+    }
+  }
   return mission.poolHanzi
     .map((h) => {
       const w = WORDS[h];
       if (!w) return null;
-      // If this word's role isn't required by the recipe, treat it as
-      // a decoy for THIS round — the role badge dims and damage hits
-      // are penalised.
+      // Role not required at all → decoy.
       if (!requiredRoles.has(w.role)) {
+        return { ...w, role: "decoy" as Role };
+      }
+      // Role required but hanzi not allowed → decoy. Don't lie about
+      // valid answers via tile colour.
+      const allow = allowByRole.get(w.role);
+      if (allow && !allow.has(w.hanzi)) {
         return { ...w, role: "decoy" as Role };
       }
       return w;
@@ -442,12 +484,18 @@ export function evaluate(
   }
 
   // Match each recipe slot to the first not-yet-used sentence tile
-  // whose role matches. (Players pick tiles in any order; matching by
-  // role rather than position lets a single submit "snap" into place.)
+  // whose role matches AND (if the slot has an `allow` whitelist)
+  // whose hanzi is in that list. The hanzi check is what stops
+  // "我学朋友" from satisfying the verb slot of "你喜欢什么" — even
+  // though 学 is role=verb, it isn't 喜欢 / 爱 so the slot stays
+  // unfilled and the chain reads as "weak", not a clean answer.
   const usedIdxs = new Set<number>();
   const slotResults: SlotResult[] = mission.recipe.map((slot) => {
     const idx = sentence.findIndex(
-      (w, i) => !usedIdxs.has(i) && w.role === slot.role,
+      (w, i) =>
+        !usedIdxs.has(i) &&
+        w.role === slot.role &&
+        (!slot.allow || slot.allow.includes(w.hanzi)),
     );
     if (idx >= 0) {
       usedIdxs.add(idx);
