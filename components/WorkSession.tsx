@@ -401,19 +401,40 @@ export default function WorkSession({ shop }: { shop: Shop }) {
   // voice-match useEffect.
   const voiceMode = false;
 
+  // Per-channel conversation view. User: "现在只有一个打电话的功能，
+  // 打字的内容你也得加上" + "得按照打电话的形式". Phone calls now
+  // render as an actual call screen (deep ink frame, big avatar, call
+  // timer, captioned line). Text and voice-msg render as a heavy
+  // iMessage-style thread on a dark device frame.
+  const channel = customer.channel;
+  const isPhone = channel === "phone";
+
   return (
-    <div className="space-y-4 fade-in">
-      {/* Header: customer + progress */}
-      <header className="flex items-center gap-3 rounded-2xl bg-surface border border-border p-3">
-        {/* Replaced ✕ icon with labelled "Back" pill — consistent
-            with the rest of the app. Same destination: customer intro. */}
+    <div className="space-y-3 fade-in">
+      {/* Heavy ink header — replaces the airy cream surface. Pure ink
+          panel, cream text, hard ledge shadow. Reads as "phone status
+          bar / shop register row", not a website widget. */}
+      <header
+        className="flex items-center gap-3 rounded-2xl p-3"
+        style={{
+          background: "var(--foreground)",
+          color: "var(--background)",
+          boxShadow:
+            "0 8px 18px -6px rgba(13,17,36,0.55), inset 0 1px 0 rgba(255,255,255,0.08)",
+        }}
+      >
         <button
           type="button"
           onClick={() => setPhase("intro")}
-          className="press inline-flex items-center justify-center h-8 px-3 rounded-full bg-muted text-foreground text-[11px] font-extrabold tracking-tight hover:bg-foreground/10 transition-colors shrink-0"
+          className="press inline-flex items-center justify-center h-8 px-3 rounded-full text-[11px] font-extrabold tracking-tight shrink-0"
+          style={{
+            background: "rgba(255,255,255,0.12)",
+            color: "var(--background)",
+            border: "1px solid rgba(255,255,255,0.16)",
+          }}
           aria-label="Back to intro"
         >
-          Back
+          ← Back
         </button>
         <CustomerAvatar customer={customer} size={40} />
         <div className="min-w-0 flex-1">
@@ -423,8 +444,11 @@ export default function WorkSession({ shop }: { shop: Shop }) {
             </div>
             <ChannelChip channel={customer.channel} />
           </div>
-          <div className="text-[10px] text-muted-foreground tabular-nums">
-            顾客 {customerIdx + 1} / {shop.customers.length} · 难度{" "}
+          <div
+            className="text-[10px] tabular-nums"
+            style={{ color: "rgba(245,239,222,0.55)" }}
+          >
+            {customerIdx + 1} / {shop.customers.length} ·{" "}
             {"★".repeat(customer.difficulty)}
             {"☆".repeat(5 - customer.difficulty)}
           </div>
@@ -432,59 +456,50 @@ export default function WorkSession({ shop }: { shop: Shop }) {
         <button
           type="button"
           onClick={() => setShowTranslation((s) => !s)}
-          className="text-[10px] uppercase tracking-[0.18em] font-bold text-muted-foreground hover:text-foreground"
+          className="text-[10px] uppercase tracking-[0.18em] font-bold transition-colors"
+          style={{ color: "rgba(245,239,222,0.55)" }}
         >
           {showTranslation ? "Hide en" : "Show en"}
         </button>
       </header>
 
-      {/* Chat */}
-      <div
-        ref={scrollRef}
-        className="rounded-3xl border border-border bg-surface p-4 sm:p-5 min-h-[280px] max-h-[420px] overflow-y-auto space-y-2.5"
-      >
-        {chat.map((entry, i) => {
-          if (entry.from === "system") {
-            return (
-              <div
-                key={i}
-                className="text-center text-[10px] uppercase tracking-[0.22em] text-muted-foreground font-semibold py-1"
-              >
-                {entry.text}
-              </div>
-            );
-          }
-          if (entry.from === "customer") {
-            return (
-              <CustomerBubble
-                key={i}
-                entry={entry}
-                customer={customer}
-                showTranslation={showTranslation}
-                onReplay={() => speak(entry.text)}
-              />
-            );
-          }
-          return (
-            <YouBubble
-              key={i}
-              entry={entry}
-              showTranslation={showTranslation}
-            />
-          );
-        })}
-      </div>
+      {/* Channel-specific conversation surface */}
+      {isPhone ? (
+        <PhoneCallSurface
+          chat={chat}
+          customer={customer}
+          phase={phase}
+          isReplyTurn={isReplyTurn}
+          showTranslation={showTranslation}
+          onReplay={(t) => speak(t)}
+          scrollRef={scrollRef}
+        />
+      ) : (
+        <TextThreadSurface
+          chat={chat}
+          customer={customer}
+          channel={channel}
+          showTranslation={showTranslation}
+          onReplay={(t) => speak(t)}
+          scrollRef={scrollRef}
+        />
+      )}
 
-      {/* Reply: voice (phone/voice channel) + tap choices */}
+      {/* Reply choices — heavier styling: dark outline, full-width
+          black-shadow ledge, white inset highlight. No more pastel chip
+          look. Same logic as before. */}
       {isReplyTurn && turn && turn.kind === "reply" && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {turn.prompt && (
-            <div className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground font-bold">
+            <div
+              className="text-[10px] uppercase tracking-[0.22em] font-extrabold px-1"
+              style={{ color: "var(--cinnabar-deep)" }}
+            >
               {turn.prompt}
             </div>
           )}
 
-          {/* Voice panel — only shown for phone / voice-msg customers */}
+          {/* Voice panel — gated by voiceMode (currently false) */}
           {voiceMode && (
             <VoicePanel
               speech={speech}
@@ -502,13 +517,7 @@ export default function WorkSession({ shop }: { shop: Shop }) {
             />
           )}
 
-          {/* Tap choices — always available as fallback */}
           <div className="space-y-2">
-            {!voiceMode ? null : (
-              <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground font-semibold pt-1">
-                或者点一个 · or tap one
-              </div>
-            )}
             {turn.choices.map((c, i) => {
               const isMatched =
                 voiceMatch && voiceMatch.idx === i && voiceMatch.score >= 0.4;
@@ -517,14 +526,22 @@ export default function WorkSession({ shop }: { shop: Shop }) {
                   key={i}
                   type="button"
                   onClick={() => onPick(c)}
-                  className={`block w-full text-left rounded-2xl border-2 transition-all p-4 ${
-                    isMatched
-                      ? "border-jade bg-jade-soft/40 shadow-[0_3px_0_var(--jade)]"
-                      : "border-border bg-background hover:border-foreground/40 hover:bg-muted/40"
-                  }`}
+                  className="press block w-full text-left rounded-2xl p-3.5 transition-shadow"
+                  style={{
+                    background: "var(--surface)",
+                    border: isMatched
+                      ? "2px solid var(--jade)"
+                      : "2px solid var(--foreground)",
+                    boxShadow: isMatched
+                      ? "0 4px 0 var(--jade-deep)"
+                      : "0 4px 0 var(--foreground)",
+                  }}
                 >
                   <div className="flex items-center gap-2">
-                    <div className="font-extrabold tracking-tight text-foreground mb-0.5 flex-1">
+                    <div
+                      className="font-extrabold tracking-tight flex-1 font-hanzi"
+                      style={{ fontSize: 17, fontWeight: 700, color: "var(--foreground)" }}
+                    >
                       {c.text}
                     </div>
                     {isMatched && (
@@ -534,7 +551,10 @@ export default function WorkSession({ shop }: { shop: Shop }) {
                     )}
                   </div>
                   {c.pinyin && (
-                    <div className="text-[11px] text-muted-foreground tracking-wide">
+                    <div
+                      className="text-[11px] tabular-nums mt-0.5"
+                      style={{ color: "rgba(13,17,36,0.55)" }}
+                    >
                       {c.pinyin}
                     </div>
                   )}
@@ -544,6 +564,429 @@ export default function WorkSession({ shop }: { shop: Shop }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// PhoneCallSurface — when channel = "phone"
+// ═══════════════════════════════════════════════════════════════════
+
+/**
+ * Real-feeling phone call screen. Deep ink gradient panel, pulsing
+ * avatar in the middle, call timer ticking at the top, customer's
+ * latest spoken line as a subtitle near the bottom.
+ *
+ * The avatar pulses rings while the customer is "speaking" (any
+ * customer-* turn just appended) and goes quiet otherwise. Mimics
+ * the iOS call screen but tinted ink/cinnabar to match the brand.
+ */
+function PhoneCallSurface({
+  chat,
+  customer,
+  phase: _phase,
+  isReplyTurn,
+  showTranslation,
+  onReplay,
+  scrollRef,
+}: {
+  chat: ChatEntry[];
+  customer: Customer;
+  phase: Phase;
+  isReplyTurn: boolean;
+  showTranslation: boolean;
+  onReplay: (text: string) => void;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  // Call timer — starts at 0 when the call screen mounts and ticks
+  // upward. Resets when the customer changes (effectively new call).
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    setSeconds(0);
+    const id = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [customer.id]);
+  const mm = String(Math.floor(seconds / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
+
+  // Latest customer line — that's the "currently being said" subtitle.
+  const lastCustomer = [...chat].reverse().find((e) => e.from === "customer");
+  // Is the customer speaking RIGHT NOW (in the last 2s)?
+  // We approximate via "isReplyTurn === false" — meaning we're still in
+  // a customer-speak turn — and the chat has a customer entry.
+  const speaking = !isReplyTurn && !!lastCustomer;
+
+  return (
+    <div
+      ref={scrollRef as React.RefObject<HTMLDivElement>}
+      className="relative rounded-3xl overflow-hidden"
+      style={{
+        background:
+          "linear-gradient(180deg, #1a1f3a 0%, #0e1228 60%, #060818 100%)",
+        boxShadow:
+          "0 18px 36px -12px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)",
+        border: "1px solid rgba(255,255,255,0.06)",
+        minHeight: 380,
+      }}
+    >
+      {/* Soft cinnabar halo behind avatar */}
+      <div
+        aria-hidden
+        className="absolute top-16 left-1/2 -translate-x-1/2 rounded-full pointer-events-none"
+        style={{
+          width: 320,
+          height: 320,
+          background:
+            "radial-gradient(circle, rgba(200,54,45,0.18) 0%, transparent 60%)",
+          filter: "blur(8px)",
+        }}
+      />
+
+      {/* Top — "On call" + timer */}
+      <div className="relative pt-5 text-center">
+        <div
+          className="text-[10px] uppercase tracking-[0.42em] font-extrabold"
+          style={{ color: "rgba(245,239,222,0.45)" }}
+        >
+          ● On call
+        </div>
+        <div
+          className="font-mono tabular-nums text-sm mt-1"
+          style={{ color: "rgba(245,239,222,0.65)" }}
+        >
+          {mm}:{ss}
+        </div>
+      </div>
+
+      {/* Avatar with pulse rings */}
+      <div className="relative grid place-items-center mt-7">
+        {speaking && (
+          <>
+            <span
+              aria-hidden
+              className="absolute rounded-full"
+              style={{
+                width: 168,
+                height: 168,
+                border: "2px solid rgba(245,239,222,0.18)",
+                animation: "phoneRing 1.8s ease-out infinite",
+              }}
+            />
+            <span
+              aria-hidden
+              className="absolute rounded-full"
+              style={{
+                width: 168,
+                height: 168,
+                border: "2px solid rgba(245,239,222,0.10)",
+                animation: "phoneRing 1.8s ease-out infinite 0.6s",
+              }}
+            />
+          </>
+        )}
+        <div
+          className="relative grid place-items-center rounded-full overflow-hidden"
+          style={{
+            width: 120,
+            height: 120,
+            background: "rgba(255,255,255,0.06)",
+            border: "1.5px solid rgba(255,255,255,0.18)",
+            boxShadow: "0 8px 22px -6px rgba(0,0,0,0.65)",
+          }}
+        >
+          <CustomerAvatar customer={customer} size={108} />
+        </div>
+      </div>
+
+      {/* Name */}
+      <div className="relative text-center mt-4 px-4">
+        <div
+          className="font-hanzi text-2xl font-extrabold tracking-tight"
+          style={{ color: "#f5efde" }}
+        >
+          {customer.name}
+        </div>
+      </div>
+
+      {/* Caption — latest customer line. Tap to replay. */}
+      <div className="relative px-5 pb-6 mt-5">
+        {lastCustomer && lastCustomer.from === "customer" && (
+          <button
+            type="button"
+            onClick={() => onReplay(lastCustomer.text)}
+            className="press w-full text-center rounded-2xl px-4 py-3"
+            style={{
+              background: "rgba(255,255,255,0.06)",
+              border: "1px solid rgba(255,255,255,0.10)",
+              backdropFilter: "blur(4px)",
+            }}
+          >
+            <div
+              className="font-hanzi text-lg leading-snug"
+              style={{ color: "#f5efde", fontWeight: 600 }}
+            >
+              {lastCustomer.text}
+            </div>
+            {lastCustomer.pinyin && (
+              <div
+                className="text-[12px] tabular-nums mt-1"
+                style={{ color: "rgba(245,239,222,0.5)" }}
+              >
+                {lastCustomer.pinyin}
+              </div>
+            )}
+            {showTranslation && lastCustomer.text && (
+              <div
+                className="text-[11px] italic mt-1"
+                style={{ color: "rgba(245,239,222,0.45)" }}
+              >
+                {/* English shown if available on the original turn — we
+                    only have text here so omit for simplicity. */}
+              </div>
+            )}
+            <div
+              className="text-[9px] uppercase tracking-[0.32em] font-extrabold mt-2"
+              style={{ color: "rgba(245,239,222,0.35)" }}
+            >
+              ↻ Tap to replay
+            </div>
+          </button>
+        )}
+        {!lastCustomer && (
+          <div
+            className="text-center text-[12px]"
+            style={{ color: "rgba(245,239,222,0.5)" }}
+          >
+            Connecting…
+          </div>
+        )}
+      </div>
+
+      <style jsx>{`
+        @keyframes phoneRing {
+          0%   { transform: scale(1);   opacity: 0.6; }
+          100% { transform: scale(1.6); opacity: 0;   }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════
+// TextThreadSurface — when channel = "text" or "voice-msg"
+// ═══════════════════════════════════════════════════════════════════
+
+/**
+ * iMessage-style thread on a heavy ink device frame. Customer bubbles
+ * sit left in cream-on-ink, your bubbles sit right in cinnabar.
+ * Voice-msg customers get a voice-bubble (play button + bars).
+ *
+ * The dark wrapping frame is what gives the "phone screen" weight —
+ * the cream bubbles inside read as the actual messages.
+ */
+function TextThreadSurface({
+  chat,
+  customer,
+  channel,
+  showTranslation,
+  onReplay,
+  scrollRef,
+}: {
+  chat: ChatEntry[];
+  customer: Customer;
+  channel: "text" | "voice-msg" | "phone";
+  showTranslation: boolean;
+  onReplay: (text: string) => void;
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+}) {
+  // "Today" header sticker at top — iOS messages signature.
+  const today = "Today";
+  return (
+    <div
+      className="relative rounded-3xl overflow-hidden"
+      style={{
+        background: "linear-gradient(180deg, #1a1f3a 0%, #0e1228 100%)",
+        boxShadow:
+          "0 18px 36px -12px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.06)",
+        border: "1px solid rgba(255,255,255,0.06)",
+      }}
+    >
+      <div
+        ref={scrollRef}
+        className="relative px-3 sm:px-4 pt-3 pb-4 overflow-y-auto"
+        style={{ minHeight: 320, maxHeight: 440 }}
+      >
+        {/* Today eyebrow */}
+        <div className="text-center mb-3">
+          <span
+            className="inline-block text-[10px] uppercase tracking-[0.32em] font-extrabold px-2.5 py-0.5 rounded-full"
+            style={{
+              background: "rgba(255,255,255,0.08)",
+              color: "rgba(245,239,222,0.55)",
+            }}
+          >
+            {today}
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          {chat.map((entry, i) => {
+            if (entry.from === "system") {
+              return (
+                <div
+                  key={i}
+                  className="text-center text-[10px] uppercase tracking-[0.32em] font-bold py-1"
+                  style={{ color: "rgba(245,239,222,0.4)" }}
+                >
+                  {entry.text}
+                </div>
+              );
+            }
+            if (entry.from === "customer") {
+              const isVoice = channel === "voice-msg" || entry.voice;
+              return (
+                <div key={i} className="flex items-end gap-2">
+                  <CustomerAvatar customer={customer} size={28} />
+                  <button
+                    type="button"
+                    onClick={() => onReplay(entry.text)}
+                    className="press text-left rounded-3xl rounded-bl-md px-3.5 py-2.5 max-w-[78%]"
+                    style={{
+                      background: "rgba(245,239,222,0.94)",
+                      color: "var(--foreground)",
+                      boxShadow:
+                        "0 2px 6px -2px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.6)",
+                    }}
+                  >
+                    {isVoice ? (
+                      <VoiceBubbleContent
+                        text={entry.text}
+                        pinyin={entry.pinyin}
+                        showTranslation={showTranslation}
+                      />
+                    ) : (
+                      <TextBubbleContent
+                        text={entry.text}
+                        pinyin={entry.pinyin}
+                        showTranslation={showTranslation}
+                      />
+                    )}
+                  </button>
+                </div>
+              );
+            }
+            // You
+            return (
+              <div key={i} className="flex justify-end">
+                <div
+                  className="text-left rounded-3xl rounded-br-md px-3.5 py-2.5 max-w-[78%]"
+                  style={{
+                    background: "var(--cinnabar)",
+                    color: "white",
+                    boxShadow:
+                      "0 3px 8px -2px rgba(200,54,45,0.5), inset 0 1px 0 rgba(255,255,255,0.18)",
+                  }}
+                >
+                  <div className="font-hanzi text-[15px] leading-snug" style={{ fontWeight: 600 }}>
+                    {entry.text}
+                  </div>
+                  {entry.pinyin && (
+                    <div
+                      className="text-[11px] tabular-nums mt-0.5"
+                      style={{ color: "rgba(255,255,255,0.7)" }}
+                    >
+                      {entry.pinyin}
+                    </div>
+                  )}
+                  {entry.correct === false && entry.feedback && showTranslation && (
+                    <div
+                      className="text-[11px] italic mt-1"
+                      style={{ color: "rgba(255,255,255,0.85)" }}
+                    >
+                      {entry.feedback}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Standard text-message bubble content. */
+function TextBubbleContent({
+  text,
+  pinyin,
+  showTranslation: _showTranslation,
+}: {
+  text: string;
+  pinyin?: string;
+  showTranslation: boolean;
+}) {
+  return (
+    <>
+      <div className="font-hanzi text-[15px] leading-snug" style={{ fontWeight: 600 }}>
+        {text}
+      </div>
+      {pinyin && (
+        <div className="text-[11px] tabular-nums text-foreground/55 mt-0.5">
+          {pinyin}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Voice-message bubble content — looks like a WeChat voice msg. */
+function VoiceBubbleContent({
+  text,
+  pinyin,
+  showTranslation: _showTranslation,
+}: {
+  text: string;
+  pinyin?: string;
+  showTranslation: boolean;
+}) {
+  // Fake duration based on char count
+  const dur = Math.max(2, Math.min(15, Math.ceil(text.length * 0.35)));
+  return (
+    <div className="flex items-center gap-2.5">
+      {/* Play indicator */}
+      <span
+        className="grid place-items-center rounded-full shrink-0"
+        style={{
+          width: 28,
+          height: 28,
+          background: "var(--cinnabar)",
+          color: "white",
+          fontSize: 12,
+        }}
+        aria-hidden
+      >
+        ▶
+      </span>
+      {/* Waveform bars */}
+      <span aria-hidden className="flex items-center gap-0.5">
+        {[8, 14, 10, 18, 12, 16, 9, 13, 11, 15, 8].map((h, i) => (
+          <span
+            key={i}
+            style={{
+              display: "inline-block",
+              width: 2,
+              height: h,
+              background: "var(--foreground)",
+              opacity: 0.55,
+              borderRadius: 1,
+            }}
+          />
+        ))}
+      </span>
+      <span className="text-[11px] tabular-nums font-bold text-foreground/65 ml-1">
+        {dur}″
+      </span>
     </div>
   );
 }
