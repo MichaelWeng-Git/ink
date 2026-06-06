@@ -8,7 +8,6 @@ import {
   HanziDexIcon,
   MedalIcon,
   SettingsGearIcon,
-  MistakesIcon,
   AboutBookIcon,
 } from "@/components/ProfileTileIcons";
 
@@ -97,14 +96,10 @@ export default function ProfileHub() {
             but the `sub` line shows "N words captured" from localStorage.
             It carries its own CameraIcon inside. */}
         <LensCountTile />
-        <OptionTile
-          href="/mistakes"
-          hanzi="错"
-          label="Mistakes"
-          sub="Words you've stumbled on."
-          tint="rose"
-          icon={<MistakesIcon />}
-        />
+        {/* Mistakes tile removed per user — duplicate of the 错题本
+            entry in /practice (PracticeBoard already exposes it as a
+            tile with a live "N to fix" count). Keeping it on /profile
+            was just two paths to the same screen. */}
         <OptionTile
           href="/about"
           hanzi="关"
