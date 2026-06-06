@@ -273,6 +273,36 @@ export default function WorkSession({ shop }: { shop: Shop }) {
     }
   }, [phase, customerIdx, turnIdx, turn, customer.turns.length]);
 
+  // ─── VOICE-MATCH HOOKS — HOISTED ABOVE ALL EARLY RETURNS ─────────
+  // These two useEffects used to live way below, after the phase-based
+  // `return` blocks for intro / shift-done / customer-done. That made
+  // the hook count change between renders — phase=intro ran 5 hooks,
+  // phase=chat ran 7 — which threw React error #310 ("Rendered more
+  // hooks than during the previous render") and crashed /work entirely
+  // with the "That didn't work" page. Hoisting them up here, before
+  // any conditional return, keeps the hook order stable across every
+  // phase. The voice mode itself is still disabled (voiceMode = false
+  // below); these effects just keep the SR state coherent.
+  const isReplyTurnTop = turn?.kind === "reply";
+  useEffect(() => {
+    if (!isReplyTurnTop || !turn || turn.kind !== "reply") {
+      setVoiceMatch(null);
+      return;
+    }
+    if (!speech.transcript) {
+      setVoiceMatch(null);
+      return;
+    }
+    const best = bestChoice(speech.transcript, turn.choices);
+    setVoiceMatch(best);
+  }, [speech.transcript, isReplyTurnTop, turn]);
+
+  useEffect(() => {
+    setVoiceMatch(null);
+    speech.setTranscript("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [turnIdx, customerIdx]);
+
   // ---------- Phase: intro ----------
   if (phase === "intro") {
     const visits =
@@ -367,34 +397,9 @@ export default function WorkSession({ shop }: { shop: Shop }) {
   };
 
   const isReplyTurn = turn?.kind === "reply";
-  // Voice panel disabled entirely. iOS Safari SpeechRecognition is
-  // unreliable in PWA standalone mode — user repeatedly reported
-  // "点接听不行 / something broke" tracing to the voice mic flow.
-  // Tap choices below work universally; that's enough for the role-
-  // play game. (Future: re-enable behind a feature flag if we ship
-  // Whisper upload like in /momo.)
+  // Voice panel disabled entirely — see note above the (now hoisted)
+  // voice-match useEffect.
   const voiceMode = false;
-
-  // Re-evaluate the best matching choice whenever the live transcript changes
-  useEffect(() => {
-    if (!isReplyTurn || !turn || turn.kind !== "reply") {
-      setVoiceMatch(null);
-      return;
-    }
-    if (!speech.transcript) {
-      setVoiceMatch(null);
-      return;
-    }
-    const best = bestChoice(speech.transcript, turn.choices);
-    setVoiceMatch(best);
-  }, [speech.transcript, isReplyTurn, turn]);
-
-  // Clear voice match when turn changes
-  useEffect(() => {
-    setVoiceMatch(null);
-    speech.setTranscript("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [turnIdx, customerIdx]);
 
   return (
     <div className="space-y-4 fade-in">
