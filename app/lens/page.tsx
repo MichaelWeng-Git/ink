@@ -18,11 +18,11 @@ export default function LensPage() {
       <div className="mb-2">
         <BackButton fallbackHref="/today" label="Back" variant="pill" />
       </div>
-      {/* No autoOpen: with the new 3-mode switcher (Word / 中→EN / EN→中),
-          users need to pick a direction BEFORE the OS camera fires.
-          The landing now shows the switcher + a big shutter button —
-          one tap to choose, one tap to shoot. */}
-      <LensCamera />
+      {/* autoOpen restored: per user, tapping into Lens should fire the
+          camera immediately. The mode switcher now lives as a floating
+          chip on the preview screen (Google-Translate style), not on
+          the landing. */}
+      <LensCamera autoOpen />
     </div>
   );
 }

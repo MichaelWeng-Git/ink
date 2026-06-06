@@ -46,14 +46,55 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Translation direction switcher, Google-Translate style. The user
-  // picks BEFORE shooting; the server prompts accordingly. Defaults to
-  // "Word" so the existing object-naming flow is preserved.
+  // Translation direction. Defaults to "Word"; the floating switcher
+  // on the preview lets the user change it after shooting and re-run
+  // the same photo through the API with a different mode.
   const [mode, setMode] = useState<Mode>("word");
+  // Cache the original File so a mode switch on the preview can
+  // re-POST the same image without making the user shoot again.
+  const lastFileRef = useRef<File | null>(null);
 
   const openCamera = () => {
     hapticTap();
     fileRef.current?.click();
+  };
+
+  // Shared upload routine — used by the initial onFile handler AND by
+  // the mode switcher when re-processing the existing photo.
+  const runIdentify = async (file: File, withMode: Mode) => {
+    setError(null);
+    setResult(null);
+    setLoading(true);
+    try {
+      const form = new FormData();
+      form.append("image", file);
+      form.append("mode", withMode);
+      const res = await fetch("/api/identify", { method: "POST", body: form });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || `HTTP ${res.status}`);
+      }
+      const data = (await res.json()) as Result;
+      hapticSuccess();
+      setResult(data);
+      recordLens({ hanzi: data.hanzi, pinyin: data.pinyin, en: data.en });
+      setTimeout(() => speak(data.hanzi), 200);
+    } catch (err) {
+      hapticError();
+      setError(err instanceof Error ? err.message : "Couldn't identify");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Mode change on the preview → if we still have the original file,
+  // re-process it under the new prompt. No camera reopen needed.
+  const onModeChange = (next: Mode) => {
+    if (next === mode) return;
+    hapticTap();
+    setMode(next);
+    const f = lastFileRef.current;
+    if (f) runIdentify(f, next);
   };
 
   // Auto-open the OS camera on first mount when invoked from the
@@ -72,44 +113,18 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setError(null);
-    setResult(null);
+    lastFileRef.current = file;
     setPreview(URL.createObjectURL(file));
-    setLoading(true);
-    try {
-      const form = new FormData();
-      form.append("image", file);
-      form.append("mode", mode);
-      const res = await fetch("/api/identify", { method: "POST", body: form });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || `HTTP ${res.status}`);
-      }
-      const data = (await res.json()) as Result;
-      hapticSuccess();
-      setResult(data);
-      // Save to history (localStorage) so it shows up under Profile.
-      recordLens({
-        hanzi: data.hanzi,
-        pinyin: data.pinyin,
-        en: data.en,
-      });
-      // Auto-play the pronunciation
-      setTimeout(() => speak(data.hanzi), 200);
-    } catch (err) {
-      hapticError();
-      setError(err instanceof Error ? err.message : "Couldn't identify");
-    } finally {
-      setLoading(false);
-      // Reset input so user can retake the same image type if needed
-      if (fileRef.current) fileRef.current.value = "";
-    }
+    await runIdentify(file, mode);
+    // Reset input so the OS allows reshooting the same image type.
+    if (fileRef.current) fileRef.current.value = "";
   };
 
   const reset = () => {
     setPreview(null);
     setResult(null);
     setError(null);
+    lastFileRef.current = null;
   };
 
   return (
@@ -124,40 +139,6 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
         className="hidden"
       />
 
-      {/* Mode switcher — 3 pill segments at the top, Google-Translate
-          style. Tap before (or after) shooting. Stays mounted across
-          states so the user can re-process the same photo with a
-          different mode by tapping "Another". */}
-      <div
-        className="flex items-center gap-1 p-1 rounded-full mb-4"
-        style={{ background: "var(--muted)" }}
-        role="tablist"
-        aria-label="Lens mode"
-      >
-        {(["word", "zh2en", "en2zh"] as Mode[]).map((m) => {
-          const active = mode === m;
-          return (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => {
-                hapticTap();
-                setMode(m);
-              }}
-              className="press flex-1 h-10 rounded-full text-[13px] font-extrabold tracking-tight transition-colors"
-              style={{
-                background: active ? "var(--surface)" : "transparent",
-                color: active ? "var(--foreground)" : "var(--muted-foreground)",
-                boxShadow: active ? "0 4px 6px -2px var(--border)" : "none",
-              }}
-            >
-              {MODE_LABEL[m].primary}
-            </button>
-          );
-        })}
-      </div>
 
       {/* IDLE state — big shutter button */}
       {!preview && !loading && !result && (
@@ -196,6 +177,17 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
                 alt="Your photo"
                 className="w-full h-full object-cover"
               />
+
+              {/* Floating mode switcher — Google-Translate style. Sits
+                  on top of the preview, top-left. Shows current mode
+                  as a pill; tap to reveal the other two options. Picking
+                  a new mode immediately re-processes the same photo. */}
+              <FloatingModeSwitcher
+                mode={mode}
+                onChange={onModeChange}
+                disabled={loading}
+              />
+
               {loading && (
                 <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm grid place-items-center">
                   <div className="bg-surface rounded-full px-4 py-2 flex items-center gap-2 text-sm font-bold">
@@ -362,3 +354,127 @@ function ResultCard({ result }: { result: Result }) {
 // Defensive: keep Image import used so eslint doesn't error if we
 // later swap the <img> for next/image.
 export const _typeKeepalive: typeof Image | undefined = undefined;
+
+/**
+ * Floating language-mode switcher — sits on top of the preview image,
+ * Google-Translate style.
+ *
+ * Collapsed:
+ *   ┌──────────────────┐
+ *   │  中 → EN    ▾    │   ← current mode + chevron
+ *   └──────────────────┘
+ *
+ * Expanded (after tap):
+ *   ┌──────────────────┐
+ *   │  Word            │
+ *   │  中 → EN     ✓   │   ← selected has a check
+ *   │  EN → 中         │
+ *   └──────────────────┘
+ *
+ * Picking a different mode immediately re-runs identify with the new
+ * prompt — no need to reshoot. The pill is dark glass / white text so
+ * it reads clearly over any photo, and lives at top-left so it doesn't
+ * collide with the "Reading…" toast (which centers when loading).
+ */
+function FloatingModeSwitcher({
+  mode,
+  onChange,
+  disabled,
+}: {
+  mode: Mode;
+  onChange: (m: Mode) => void;
+  disabled: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const cur = MODE_LABEL[mode];
+  return (
+    <div className="absolute top-3 left-3" style={{ zIndex: 6 }}>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (disabled) return;
+          hapticTap();
+          setOpen((v) => !v);
+        }}
+        className="press inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full text-white text-[12px] font-extrabold tracking-tight transition-opacity"
+        style={{
+          background: "rgba(15,18,28,0.78)",
+          backdropFilter: "blur(10px)",
+          WebkitBackdropFilter: "blur(10px)",
+          boxShadow: "0 4px 14px -4px rgba(0,0,0,0.5)",
+          border: "1px solid rgba(255,255,255,0.18)",
+          opacity: disabled ? 0.6 : 1,
+        }}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={`Lens mode: ${cur.primary}`}
+      >
+        <span>{cur.primary}</span>
+        <span
+          aria-hidden
+          style={{
+            display: "inline-block",
+            transform: open ? "rotate(180deg)" : "rotate(0deg)",
+            transition: "transform 160ms ease",
+            fontSize: 10,
+          }}
+        >
+          ▾
+        </span>
+      </button>
+
+      {open && (
+        <>
+          {/* Tap-anywhere-else to close */}
+          <div
+            className="fixed inset-0"
+            style={{ zIndex: 5 }}
+            onClick={() => setOpen(false)}
+            aria-hidden
+          />
+          <div
+            role="listbox"
+            className="absolute left-0 mt-1.5 min-w-[148px] rounded-2xl overflow-hidden fade-in"
+            style={{
+              top: "100%",
+              background: "rgba(15,18,28,0.92)",
+              backdropFilter: "blur(14px)",
+              WebkitBackdropFilter: "blur(14px)",
+              border: "1px solid rgba(255,255,255,0.18)",
+              boxShadow: "0 12px 28px -8px rgba(0,0,0,0.6)",
+              zIndex: 7,
+            }}
+          >
+            {(["word", "zh2en", "en2zh"] as Mode[]).map((m) => {
+              const active = mode === m;
+              return (
+                <button
+                  key={m}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => {
+                    setOpen(false);
+                    onChange(m);
+                  }}
+                  className="press w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left text-white text-[13px] font-bold transition-colors hover:bg-white/8"
+                  style={{
+                    background: active ? "rgba(255,255,255,0.10)" : "transparent",
+                  }}
+                >
+                  <span>{MODE_LABEL[m].primary}</span>
+                  {active && (
+                    <span aria-hidden style={{ fontSize: 12 }}>
+                      ✓
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
