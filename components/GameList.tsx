@@ -1,8 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { statForGame } from "@/lib/game-stats";
 import {
   RankedDuelCover,
   WordDragonCover,
@@ -267,6 +268,26 @@ function ShopCover() {
 export default function GameList() {
   const router = useRouter();
   const [picked, setPicked] = useState<GameDef | null>(null);
+  // Per-tile stat chip: re-reads localStorage every time the page
+  // mounts AND whenever any of the relevant stores changes (so a
+  // freshly-cleared Rumble level or a new Word Dragon best updates the
+  // tile without a hard reload). SSR-safe via the mounted gate.
+  const [mounted, setMounted] = useState(false);
+  const [statTick, setStatTick] = useState(0);
+  useEffect(() => {
+    setMounted(true);
+    const bump = () => setStatTick((n) => n + 1);
+    const events = [
+      "ink:rumble-cleared",
+      "ink:game-plays",
+      "ink:duel",
+      "ink:progress",
+    ];
+    for (const ev of events) window.addEventListener(ev, bump);
+    return () => {
+      for (const ev of events) window.removeEventListener(ev, bump);
+    };
+  }, []);
 
   const confirm = () => {
     if (!picked) return;
@@ -281,7 +302,17 @@ export default function GameList() {
           7 games fit on one phone screen without scrolling. User:
           "尽量把所有内容都放在同一个页面". */}
       <div className="grid grid-cols-2 gap-2.5">
-        {GAMES.map((g) => (
+        {GAMES.map((g) => {
+          // Per-tile "your stat" chip — pulled from the existing
+          // progress stores (no new tracking). Hidden until mounted to
+          // avoid hydration mismatch, and hidden when the user has
+          // never played this game (so the tile stays clean rather
+          // than showing "0/5").
+          const stat = mounted ? statForGame(g.id) : null;
+          // Note: statTick is in deps via the closure — the bump
+          // re-renders this component when any source store changes.
+          void statTick;
+          return (
           <button
             key={g.id}
             type="button"
@@ -293,15 +324,30 @@ export default function GameList() {
             style={{
               aspectRatio: "4 / 3",
               background: g.bg,
-              // No black outline — user "don't add the black out line
-              // for the games". The colored gradient bg + soft drop
-              // shadow give enough definition on their own.
               border: "none",
               boxShadow:
                 "inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px -6px rgba(15, 18, 28, 0.4), 0 2px 4px -2px rgba(15, 18, 28, 0.12)",
             }}
           >
             <div className="absolute inset-0">{g.cover}</div>
+
+            {/* "Your stat" chip — top-right corner, only if there's a
+                stat to show. Glass pill on the cover image so it reads
+                against any bg. */}
+            {stat && stat.has && (
+              <div
+                className="absolute top-2 right-2 inline-flex items-center h-6 px-2 rounded-full text-[10px] font-extrabold tabular-nums tracking-tight text-white"
+                style={{
+                  background: "rgba(15,18,28,0.55)",
+                  backdropFilter: "blur(6px)",
+                  WebkitBackdropFilter: "blur(6px)",
+                  border: "1px solid rgba(255,255,255,0.18)",
+                }}
+              >
+                {stat.label}
+              </div>
+            )}
+
             <div
               className="absolute bottom-0 left-0 right-0 px-3 pt-8 pb-2"
               style={{
@@ -309,17 +355,13 @@ export default function GameList() {
                   "linear-gradient(0deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 100%)",
               }}
             >
-              {/* Title only — user "尽量把所有的简介都去掉，只留标题
-                  就行了，不用那些灰色的小字来介绍". The desc field is
-                  kept on the data object so it can come back later or
-                  surface in tooltips, but the card no longer renders
-                  the muted subtitle. */}
               <div className="text-white text-sm sm:text-base font-extrabold tracking-tight leading-tight truncate">
                 {g.title}
               </div>
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
 
       {picked && (

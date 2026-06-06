@@ -3,26 +3,37 @@ import BackButton from "@/components/ui/BackButton";
 import { decks } from "@/lib/hsk-decks";
 import { Seal } from "@/components/InkMotifs";
 
-const HANZI_NUMERALS: Record<number, string> = {
-  1: "一",
-  2: "二",
-  3: "三",
-  4: "四",
-  5: "五",
-  6: "六",
-};
+// HANZI_NUMERALS_FULL (declared below) replaces the older 1-6 lookup.
 
+// Extended to 9 entries so HSK 7-9 don't fall back to cinnabar (all
+// reds = boring). Reuses the existing palette tokens, no new colours.
 const SEAL_TINTS = [
   "text-cinnabar-deep",
   "text-jade-deep",
   "text-sky-deep",
   "text-plum",
   "text-apricot-deep",
+  "text-cinnabar-deep",
+  "text-jade-deep",
+  "text-sky-deep",
+  "text-plum",
 ];
+
+const HANZI_NUMERALS_FULL: Record<number, string> = {
+  1: "一",
+  2: "二",
+  3: "三",
+  4: "四",
+  5: "五",
+  6: "六",
+  7: "七",
+  8: "八",
+  9: "九",
+};
 
 export const metadata = {
   title: "HSK Decks · Ink",
-  description: "The official HSK 1 and HSK 2 word lists, as practice decks.",
+  description: "The full HSK 1–9 word lists, as practice decks.",
 };
 
 export default function DecksIndex() {
@@ -31,16 +42,11 @@ export default function DecksIndex() {
       <div className="mb-4">
         <BackButton fallbackHref="/profile" label="Back" variant="pill" />
       </div>
-      <div className="text-[11px] uppercase tracking-[0.32em] text-muted-foreground font-bold mb-2">HSK</div>
-      <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight mb-3">
-        Study by exam level.
+      {/* Title only — eyebrow ("HSK") + intro paragraph removed per the
+          no-fluff rule. */}
+      <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-8">
+        Decks
       </h1>
-      <p className="text-muted-foreground leading-relaxed max-w-2xl mb-10">
-        The official HSK lists, exactly as they appear on the test. Use these
-        when you want raw breadth — flat decks, no narrative, just the words.
-      </p>
-
-      <div className="border-t border-border mb-8" />
 
       <ol className="space-y-3 stagger">
         {decks.map((d, i) => (
@@ -55,21 +61,15 @@ export default function DecksIndex() {
             >
               <div className="flex items-center gap-5">
                 <Seal
-                  text={HANZI_NUMERALS[d.hsk] ?? String(d.hsk)}
+                  text={HANZI_NUMERALS_FULL[d.hsk] ?? String(d.hsk)}
                   size={52}
                   className={`shrink-0 ${SEAL_TINTS[d.hsk - 1] ?? SEAL_TINTS[0]} group-hover:rotate-[-4deg] transition-transform`}
                 />
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="text-base font-semibold tracking-tight">
-                      {d.title}
-                    </h3>
-                    <span className="font-hanzi text-sm text-muted-foreground">
-                      {d.chineseTitle}
-                    </span>
-                  </div>
-                  <p className="text-sm text-muted-foreground">{d.blurb}</p>
-                </div>
+                {/* Title only — Chinese subtitle + gray blurb stripped
+                    per the no-fluff rule. */}
+                <h3 className="text-base font-extrabold tracking-tight">
+                  {d.title}
+                </h3>
               </div>
               <div className="flex items-center gap-4">
                 <span className="text-xs text-muted-foreground tabular-nums">

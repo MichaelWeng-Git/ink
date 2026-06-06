@@ -386,6 +386,40 @@ export default function MomoLive() {
 
       {typeMode && <div style={{ height: 80 + kbHeight }} aria-hidden />}
 
+      {/* Starter prompt chips — only when the conversation hasn't begun
+          (no thread yet) and we're not already typing. Lowers the
+          first-message barrier: user doesn't have to think of what to
+          ask Mò Mò; tap a chip → it sends straight away. Disappears as
+          soon as the first turn lands so we don't keep nagging. */}
+      {!typeMode && state === "idle" && thread.length === 0 && (
+        <div className="w-full max-w-md px-4 mt-2 mb-1 flex flex-wrap justify-center gap-1.5">
+          {[
+            "What does 内卷 mean?",
+            "How do I order coffee?",
+            "Translate “I’m tired” to Chinese",
+            "Teach me one idiom",
+          ].map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                hapticTap();
+                void sendText(p);
+              }}
+              className="press inline-flex items-center h-8 px-3 rounded-full text-[12px] font-bold transition-colors"
+              style={{
+                background: "var(--surface)",
+                color: "var(--foreground)",
+                border: "1px solid var(--border)",
+                boxShadow: "0 3px 0 var(--border)",
+              }}
+            >
+              {p}
+            </button>
+          ))}
+        </div>
+      )}
+
       {!typeMode && (
         <button
           type="button"
