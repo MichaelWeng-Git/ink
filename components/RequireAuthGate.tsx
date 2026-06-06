@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { isOnboarded } from "@/lib/onboarding";
+// isOnboarded import dropped — the bypass it powered ("you have local
+// progress → skip the auth gate") was the exact reason the user could
+// browse without ever signing in.
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 
 /**
@@ -68,17 +70,18 @@ export default function RequireAuthGate() {
     const startedAt = pathname;
 
     try {
-      // No Supabase configured (purely offline build) → don't gate.
+      // No Supabase configured (purely offline dev build) → can't gate
+      // anyway, no auth backend exists. Production always has Supabase.
       if (!isSupabaseConfigured()) {
         setOverlay(false);
         return;
       }
-      // Existing offline / guest users (have local progress / placement)
-      // → don't gate, keep their setup.
-      if (isOnboarded()) {
-        setOverlay(false);
-        return;
-      }
+
+      // (The old `if (isOnboarded()) return` bypass was here — it let
+      // anyone with local progress browse the entire app without ever
+      // signing in. User: "不应该是你给我这个链接，一打开就让我 sign
+      // in 然后才能继续吗？" Yes. Removed — the ONLY way past the
+      // gate is now a real Supabase session.)
 
       const sb = getSupabase();
       if (!sb) {
@@ -98,9 +101,8 @@ export default function RequireAuthGate() {
             setOverlay(false);
             return;
           }
-          // No session, not onboarded. Redirect — keep overlay UP
-          // until the route swap commits and our useEffect for
-          // `isPublic` change drops it.
+          // No session. Redirect to /login. Overlay stays UP until the
+          // route swap commits and the `isPublic` effect drops it.
           router.replace(`/login?next=${encodeURIComponent(startedAt)}`);
         })
         .catch(() => setOverlay(false));
