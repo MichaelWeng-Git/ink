@@ -407,6 +407,27 @@ export default function InkRumble() {
   return (
     <div style={{ background: "var(--background)", minHeight: "100dvh" }}>
     <div className="mx-auto max-w-xl px-2 sm:px-3 py-2 sm:py-3 fade-up">
+    {/* Top row — proper cinnabar BackButton (replaces the tiny grey
+        "Quit" text that lived inside the dark VsStrip). User
+        screenshot showed the battle had no visible back affordance —
+        this is the same pill used everywhere else in the app, on its
+        own row above the dark stage so it never collides with the
+        battle UI. Clicking opens the quit-confirm sheet just like the
+        old Quit text did. */}
+    <div className="mb-2">
+      <button
+        type="button"
+        onClick={() => { hapticTap(); setQuitOpen(true); }}
+        className="press inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-white text-[12px] font-extrabold tracking-tight"
+        style={{
+          background: "var(--cinnabar)",
+          boxShadow: "0 4px 0 var(--cinnabar-deep)",
+        }}
+        aria-label="Quit battle and go back"
+      >
+        ← Back
+      </button>
+    </div>
     {/* DARK STAGE FRAME — wraps the entire battle scene. Gives the
         play area a contained "game window" feel like Ratio Rumble's
         scene, while the surrounding cream page keeps it consistent
@@ -521,7 +542,8 @@ function VsStrip({
         </div>
 
         <div className="flex flex-col items-center shrink-0">
-          <button type="button" onClick={onQuit} className="text-[9px] uppercase tracking-[0.22em] font-bold text-muted-foreground hover:text-foreground mb-0.5">Quit</button>
+          {/* Tiny "Quit" text removed — the cinnabar Back button now
+              lives above the stage frame and handles this. */}
           <div key={enemyIdx} className="pop grid place-items-center rounded-xl"
             style={{ background: "var(--foreground)", color: "var(--background)", minWidth: 50, padding: "3px 8px" }}>
             <div className="text-[7px] uppercase tracking-[0.22em] font-extrabold opacity-65 leading-none">Lvl</div>
@@ -905,10 +927,12 @@ function WordGrid({
                   a subtle text-shadow for engraved-stone depth. */}
               <div className="font-hanzi leading-none"
                 style={{
-                  // Bigger hanzi now that there are fewer larger
-                  // tiles (4×4 = 16 cells means each tile is ~80px
-                  // wide on phone).
-                  fontSize: w.hanzi.length === 1 ? 46 : w.hanzi.length === 2 ? 26 : 18,
+                  // Hanzi sized to nearly fill the tile — user said
+                  // "字和旁边边框的空间很大，可以把它搞得紧凑一点".
+                  // Single char: ~70% of tile. Multi-char shrinks to
+                  // fit without ever feeling like a label crammed in
+                  // a too-small box.
+                  fontSize: w.hanzi.length === 1 ? 38 : w.hanzi.length === 2 ? 22 : 16,
                   fontWeight: 700,
                   color: isDecoy
                     ? "color-mix(in srgb, white 50%, transparent)"

@@ -320,19 +320,26 @@ export function resolvePool(mission: Mission): Word[] {
 
 // ─── Grid (Ratio Rumble drag-to-connect board) ─────────────────────
 
-// 4 × 4 = 16 cells. Was 5×4=20 before; user said "looks like Grade 1
-// project". 4×4 is the canonical "game board" grid (Threes!, Two Dots,
-// 2048) — square shape reads as a real game tray, tiles get ~80px
-// each on phone so the calligraphy actually fills the stone.
-export const GRID_COLS = 4;
-export const GRID_ROWS = 4;
-export const GRID_SIZE = GRID_COLS * GRID_ROWS; // 16 cells
+// 5 × 5 = 25 cells. Was 4×4 (user: "这 16 个词太少了"). Now bigger
+// pool: more decoys to weed through, more recipe variety, and we
+// intentionally leave a few cells null so the layout doesn't read as
+// a perfect square — per "可以穿插着来，不一定需要摆成一个正方形".
+export const GRID_COLS = 5;
+export const GRID_ROWS = 5;
+export const GRID_SIZE = GRID_COLS * GRID_ROWS; // 25 cells
 
-/** Build the playing grid for a mission. Fills 24 cells with the
+// Number of intentional gaps scattered through the grid. Gives the
+// staggered "doesn't look like a square" feel; also creates natural
+// chain dead-ends so the player has to plan routes. With 5×5=25 the
+// remaining playable count after gaps is ~21-23 tiles.
+const GAP_CELLS = 3;
+
+/** Build the playing grid for a mission. Fills cells with the
  *  mission's pool, padding with additional decoy tiles drawn from the
- *  master dictionary if the pool is too small. Returns a flat array
- *  in row-major order (index = row * GRID_COLS + col). Null cells are
- *  consumed (empty) — used to leave gaps after an Attack. */
+ *  master dictionary if the pool is too small. A few random cells are
+ *  reserved as null gaps so the board reads as irregular, not a
+ *  perfect square. Returns a flat array in row-major order
+ *  (index = row * GRID_COLS + col). */
 export function buildGrid(mission: Mission): (Word | null)[] {
   const pool = resolvePool(mission);
   const requiredRoles = new Set(mission.recipe.map((s) => s.role));
@@ -343,8 +350,35 @@ export function buildGrid(mission: Mission): (Word | null)[] {
     .map((w) =>
       requiredRoles.has(w.role) ? w : { ...w, role: "decoy" as Role },
     );
-  const padded = pool.concat(shuffle(padders).slice(0, Math.max(0, GRID_SIZE - pool.length)));
-  return shuffle(padded.slice(0, GRID_SIZE));
+  const wordCount = Math.max(0, GRID_SIZE - GAP_CELLS);
+  const padded = pool.concat(
+    shuffle(padders).slice(0, Math.max(0, wordCount - pool.length)),
+  );
+  // Now build a 25-cell array with GAP_CELLS nulls sprinkled in
+  // pseudo-random positions (avoiding the 4 corners — those nulls
+  // would feel like a cropped board rather than an intentional gap).
+  const words = shuffle(padded.slice(0, wordCount));
+  const out: (Word | null)[] = new Array(GRID_SIZE).fill(null);
+  // Candidate positions: any index that isn't a corner.
+  const corners = new Set<number>([
+    0,
+    GRID_COLS - 1,
+    GRID_SIZE - GRID_COLS,
+    GRID_SIZE - 1,
+  ]);
+  const nonCorner = Array.from({ length: GRID_SIZE }, (_, i) => i).filter(
+    (i) => !corners.has(i),
+  );
+  const gapPositions = new Set(shuffle(nonCorner).slice(0, GAP_CELLS));
+  let wi = 0;
+  for (let i = 0; i < GRID_SIZE; i++) {
+    if (gapPositions.has(i)) {
+      out[i] = null;
+    } else {
+      out[i] = words[wi++] ?? null;
+    }
+  }
+  return out;
 }
 
 /** True if two grid indices are within 1 cell — INCLUDING diagonals.
