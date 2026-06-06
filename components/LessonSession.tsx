@@ -1005,8 +1005,17 @@ function DoneView({
     return () => cancelAnimationFrame(raf);
   }, [pct]);
   return (
-    <div className="fade-up text-center">
-      {/* Burst of brand-colored confetti on entry. Auto-fades after 1.6s. */}
+    <div
+      className="fade-up text-center"
+      // Push the whole done-screen below the iPhone Dynamic Island.
+      // Without this, the big "成" hanzi rendered at y=0 and the Island
+      // ate the top half of it ("现在那些字都被灵动岛挡住了"). The
+      // sibling playing-phase wrapper already had this; DoneView was
+      // the lone hold-out.
+      style={{
+        paddingTop: "calc(env(safe-area-inset-top, 0px) + 18px)",
+      }}
+    >
       <ConfettiBurst />
       <div className="text-[11px] uppercase tracking-[0.22em] text-jade-deep font-bold mb-2">
         Lesson complete · 完成
