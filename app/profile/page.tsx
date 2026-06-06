@@ -45,13 +45,16 @@ export default function ProfileHub() {
         {/* Vault — coin balance + Mò Mò outfit pack. Sits at the top
             of Collection because it's the new earn-and-spend hub. Per
             the IA discipline: ONE new tile, no new section, no new
-            tab. Everything lives under /profile/vault. */}
+            tab. Everything lives under /profile/vault.
+            Custom coin-pile SVG instead of the "金" hanzi — user:
+            "现在为什么外面还是'金'这个字，而不是一个 logo？" */}
         <OptionTile
           href="/profile/vault"
           hanzi="金"
           label="Vault"
           sub="Coins · Mò Mò outfits."
           tint="apricot"
+          icon={<CoinIcon />}
         />
         <OptionTile
           href="/profile/words"
@@ -123,5 +126,46 @@ function SectionHeading({ title }: { title: string }) {
     <div className="text-[11px] uppercase tracking-[0.32em] text-muted-foreground font-bold mb-3 px-1">
       {title}
     </div>
+  );
+}
+
+/**
+ * Bespoke coin-pile glyph for the Vault tile — replaces the bare "金"
+ * hanzi the user called out. Two stacked coins (back layer + front
+ * layer) + a four-point sparkle for that "treasure" feeling. Inherits
+ * currentColor so it tints with the apricot-soft chip behind it.
+ */
+function CoinIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={26}
+      height={26}
+      aria-hidden
+      style={{ display: "block" }}
+    >
+      {/* Back coin — slightly offset down-right so the front coin
+          obviously sits on top */}
+      <ellipse cx={13} cy={15} rx={6.6} ry={4.2} fill="currentColor" opacity={0.45} />
+      {/* Front coin */}
+      <ellipse cx={11} cy={11.5} rx={7.2} ry={4.8} fill="currentColor" />
+      {/* Coin face — a darker oval inside so the rim reads as a rim */}
+      <ellipse cx={11} cy={11.5} rx={5.4} ry={3.2} fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={0.9} />
+      {/* ¥ mark — vertical stem + two crossbars */}
+      <path
+        d="M9 9.5 L 11 11 L 13 9.5 M 8.5 11.5 L 13.5 11.5 M 11 11 L 11 13.5"
+        stroke="white"
+        strokeWidth={1.1}
+        strokeLinecap="round"
+        fill="none"
+        opacity={0.95}
+      />
+      {/* Sparkle in the upper right */}
+      <path
+        d="M19 5 L 19.6 6.6 L 21.2 7.2 L 19.6 7.8 L 19 9.4 L 18.4 7.8 L 16.8 7.2 L 18.4 6.6 z"
+        fill="currentColor"
+        opacity={0.7}
+      />
+    </svg>
   );
 }

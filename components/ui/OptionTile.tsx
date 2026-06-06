@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 /**
  * The shared "big tap option" pattern used across Ink. Same shape as the
@@ -31,13 +32,17 @@ type CommonProps = {
   tint?: Tint;
   selected?: boolean;
   className?: string;
+  /** Optional custom glyph rendered inside the 44×44 chip in place of
+   *  the hanzi character. Use for tiles where a bespoke SVG icon reads
+   *  better than a single character (e.g. Vault → coin pile). */
+  icon?: ReactNode;
 };
 
 type AsLink = CommonProps & { href: string; onClick?: never };
 type AsButton = CommonProps & { href?: never; onClick: () => void };
 
 export default function OptionTile(props: AsLink | AsButton) {
-  const { hanzi, label, sub, tint = "neutral", selected = false, className = "" } = props;
+  const { hanzi, label, sub, tint = "neutral", selected = false, className = "", icon } = props;
   const t = TINTS[tint];
 
   const inner = (
@@ -54,7 +59,7 @@ export default function OptionTile(props: AsLink | AsButton) {
           color: selected ? "white" : t.iconFg,
         }}
       >
-        {hanzi}
+        {icon ?? hanzi}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-extrabold tracking-tight leading-tight">
