@@ -34,6 +34,12 @@ import {
 } from "@/lib/ink-rumble";
 import { hapticTap, hapticSuccess, hapticTriumph, hapticError } from "@/lib/haptic";
 import { soundCorrect, soundCombo, soundComplete, soundWrong } from "@/lib/sound";
+import {
+  highestUnlocked,
+  markCleared,
+  subscribe as subscribeRumbleProgress,
+} from "@/lib/ink-rumble-progress";
+import { EnemyMonster, EnemyMonsterLarge } from "@/components/InkRumbleMonsters";
 
 /**
  * Ink Rumble — rewritten to match Ratio Rumble's actual screen layout
@@ -338,6 +344,9 @@ export default function InkRumble() {
       if (nextPlayer <= 0) { hapticError(); setPhase("defeat"); }
       else if (nextEnemy <= 0) {
         hapticTriumph(); soundComplete();
+        // Persist the win so the next level unlocks on /ink-rumble.
+        // User: "先玩完前一单元才会解锁后一单元".
+        markCleared(enemyIdx);
         const isLast = enemyIdx + 1 >= ENEMIES.length;
         if (isLast) setPhase("victory");
         else { setCoins((c) => c + ENEMY_DEFEAT_REWARD); setPhase("between"); }
@@ -1030,155 +1039,297 @@ function PowerPill({ label, cost, onClick, affordable, active, freeLabel }: {
  * jump to any level (no progress gating yet — practice mode style).
  */
 function IntroScreen({ onStart }: { onStart: (idx: number) => void }) {
+  // Highest playable level — clears persisted in localStorage. Level 0
+  // is always unlocked; every cleared enemy unlocks the next.
+  const [unlockCeiling, setUnlockCeiling] = useState<number>(0);
+  // Which level is "active" in the side preview pane (desktop only).
+  // Defaults to the next playable level so the user sees what's up
+  // next without having to interact first.
+  const [previewIdx, setPreviewIdx] = useState<number>(0);
+
+  useEffect(() => {
+    const refresh = () => {
+      const u = highestUnlocked();
+      setUnlockCeiling(u);
+      setPreviewIdx((cur) => Math.min(cur, u));
+    };
+    refresh();
+    return subscribeRumbleProgress(refresh);
+  }, []);
+
   return (
-    <div className="mx-auto max-w-md px-4 py-6 fade-up">
+    <div className="mx-auto max-w-5xl px-4 py-6 fade-up">
       <div className="mb-3"><BackButton fallbackHref="/game" label="Back" variant="pill" /></div>
 
-      {/* Hero — seal hanzi alone. Eyebrow + tagline paragraph removed
-          per user "删掉一些没用的". */}
       <div className="text-center mb-5">
         <div className="font-hanzi text-[72px] leading-none text-cinnabar-deep mb-2" style={{ fontWeight: 600 }}>
           斗
         </div>
       </div>
 
-      {/* The "The journey · 五关" + "tap to begin" labels removed. The
-          level cards stacked below are self-explanatory. */}
-
-      {/* Vertical level path — Ratio Rumble style */}
-      <ol className="relative space-y-2.5">
-        {/* Dotted spine connecting the cards on the left */}
-        <span
-          aria-hidden
-          className="absolute"
-          style={{
-            left: 26,
-            top: 30,
-            bottom: 30,
-            width: 2,
-            background:
-              "repeating-linear-gradient(180deg, var(--border) 0, var(--border) 4px, transparent 4px, transparent 8px)",
-          }}
-        />
-        {ENEMIES.map((e, i) => {
-          const acc = accentVars(e.accent);
-          // Visual difficulty indicator
-          const diffDots = Math.min(5, Math.max(1, Math.floor(e.maxHp / 60)));
-          return (
-            <li key={e.id} className="relative">
-              <button
-                type="button"
-                onClick={() => onStart(i)}
-                className="rumble-level-card w-full flex items-center gap-3 rounded-2xl bg-surface px-3 py-3 text-left"
-                style={{
-                  border: i === 0 ? `1.5px solid ${acc.base}` : "1px solid var(--border)",
-                  boxShadow:
-                    i === 0
-                      ? `0 6px 14px -4px ${acc.deep}40, 0 2px 4px -1px rgba(0,0,0,0.08)`
-                      : "0 2px 6px -2px rgba(0,0,0,0.08)",
-                  position: "relative",
-                  zIndex: 1,
-                }}
-              >
-                {/* Numbered seal portrait */}
-                <div
-                  className="grid place-items-center font-hanzi shrink-0 relative"
-                  style={{
-                    width: 56,
-                    height: 56,
-                    borderRadius: 18,
-                    background: acc.base,
-                    color: "#fff",
-                    fontSize: 30,
-                    fontWeight: 700,
-                    lineHeight: 1,
-                    boxShadow: `0 4px 8px -2px ${acc.deep}`,
-                  }}
-                >
-                  {e.seal}
-                  {/* Level chip badge bottom-left */}
-                  <span
-                    className="absolute -bottom-1 -left-1 grid place-items-center text-[10px] font-extrabold tabular-nums"
+      {/* Two-column grid on desktop: level list (left) + monster
+          preview box (right). On mobile the right pane is hidden so
+          the list is full-width. Matches the Ratio Rumble pattern the
+          user pointed at. */}
+      <div className="md:grid md:grid-cols-[1fr_300px] md:gap-6 md:items-start">
+        <div>
+          <ol className="relative space-y-2.5">
+            {/* Dotted spine on the left of the level numbers */}
+            <span
+              aria-hidden
+              className="absolute"
+              style={{
+                left: 26,
+                top: 30,
+                bottom: 30,
+                width: 2,
+                background:
+                  "repeating-linear-gradient(180deg, var(--border) 0, var(--border) 4px, transparent 4px, transparent 8px)",
+              }}
+            />
+            {ENEMIES.map((e, i) => {
+              const acc = accentVars(e.accent);
+              const diffDots = Math.min(5, Math.max(1, Math.floor(e.maxHp / 60)));
+              const locked = i > unlockCeiling;
+              const isNext = i === unlockCeiling;
+              const isActivePreview = previewIdx === i;
+              return (
+                <li key={e.id} className="relative">
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onMouseEnter={() => !locked && setPreviewIdx(i)}
+                    onFocus={() => !locked && setPreviewIdx(i)}
+                    onClick={() => {
+                      if (locked) {
+                        hapticError();
+                        return;
+                      }
+                      setPreviewIdx(i);
+                      onStart(i);
+                    }}
+                    className="rumble-level-card w-full flex items-center gap-3 rounded-2xl px-3 py-3 text-left"
                     style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: 999,
-                      background: "var(--foreground)",
-                      color: "var(--background)",
-                      border: "2px solid var(--background)",
+                      background: "var(--surface)",
+                      border: locked
+                        ? "1px dashed var(--border)"
+                        : isNext
+                          ? `1.5px solid ${acc.base}`
+                          : isActivePreview
+                            ? "1.5px solid var(--foreground)"
+                            : "1px solid var(--border)",
+                      boxShadow:
+                        isNext
+                          ? `0 6px 14px -4px ${acc.deep}40, 0 2px 4px -1px rgba(0,0,0,0.08)`
+                          : "0 2px 6px -2px rgba(0,0,0,0.06)",
+                      position: "relative",
+                      zIndex: 1,
+                      opacity: locked ? 0.55 : 1,
+                      cursor: locked ? "not-allowed" : "pointer",
                     }}
                   >
-                    {i + 1}
-                  </span>
-                </div>
+                    {/* Monster portrait — replaces the seal hanzi.
+                        Locked tiles desaturate to gray. */}
+                    <div
+                      className="grid place-items-center shrink-0 relative overflow-hidden"
+                      style={{
+                        width: 56,
+                        height: 56,
+                        borderRadius: 18,
+                        background: locked ? "var(--muted)" : acc.base,
+                        color: "#fff",
+                        boxShadow: locked ? "none" : `0 4px 8px -2px ${acc.deep}`,
+                      }}
+                    >
+                      <EnemyMonster index={i} size={48} muted={locked} />
+                      <span
+                        className="absolute -bottom-1 -left-1 grid place-items-center text-[10px] font-extrabold tabular-nums"
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: 999,
+                          background: "var(--foreground)",
+                          color: "var(--background)",
+                          border: "2px solid var(--background)",
+                        }}
+                      >
+                        {i + 1}
+                      </span>
+                    </div>
 
-                {/* Name + flavor + difficulty */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-baseline gap-1.5 mb-0.5">
-                    <span className="font-extrabold text-[15px] tracking-tight truncate">
-                      {e.name}
-                    </span>
-                    <span
-                      className="font-hanzi text-[12px] text-foreground/55"
-                      style={{ fontWeight: 500 }}
-                    >
-                      {e.nameZh}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-muted-foreground italic leading-tight truncate mb-1">
-                    {e.flavor}
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className="text-[10px] uppercase tracking-[0.16em] font-extrabold tabular-nums"
-                      style={{ color: acc.deep }}
-                    >
-                      {e.maxHp} HP
-                    </span>
-                    <span className="text-foreground/30 text-[10px]">·</span>
-                    {/* Difficulty stars */}
-                    <span aria-hidden className="inline-flex gap-0.5">
-                      {Array.from({ length: 5 }).map((_, di) => (
+                    {/* English name + HP + difficulty stars. No Chinese
+                        name, no italic flavor — per user "中文那些'墨灵'
+                        之类的也删掉" + "Has read every scroll Twice 这些
+                        都删掉". */}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-extrabold text-[15px] tracking-tight truncate mb-1">
+                        {e.name}
+                      </div>
+                      <div className="flex items-center gap-1.5">
                         <span
-                          key={di}
-                          className="text-[10px] leading-none"
-                          style={{
-                            color: di < diffDots ? acc.base : "var(--border)",
-                          }}
+                          className="text-[10px] uppercase tracking-[0.16em] font-extrabold tabular-nums"
+                          style={{ color: locked ? "var(--muted-foreground)" : acc.deep }}
                         >
-                          ★
+                          {e.maxHp} HP
                         </span>
-                      ))}
-                    </span>
-                  </div>
-                </div>
+                        <span className="text-foreground/30 text-[10px]">·</span>
+                        <span aria-hidden className="inline-flex gap-0.5">
+                          {Array.from({ length: 5 }).map((_, di) => (
+                            <span
+                              key={di}
+                              className="text-[10px] leading-none"
+                              style={{
+                                color: locked
+                                  ? "var(--border)"
+                                  : di < diffDots
+                                    ? acc.base
+                                    : "var(--border)",
+                              }}
+                            >
+                              ★
+                            </span>
+                          ))}
+                        </span>
+                      </div>
+                    </div>
 
-                {/* Right side — Play arrow OR start ribbon */}
-                {i === 0 ? (
-                  <span
-                    className="text-[10px] uppercase tracking-[0.18em] font-extrabold px-2.5 py-1 rounded-full text-white whitespace-nowrap shrink-0"
-                    style={{ background: acc.base }}
-                  >
-                    Start
-                  </span>
-                ) : (
-                  <span
-                    className="text-foreground/40 text-xl shrink-0 leading-none"
-                    aria-hidden
-                  >
-                    →
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+                    {/* Right side — Start ribbon for next playable,
+                        lock icon for gated, plain arrow otherwise. */}
+                    {locked ? (
+                      <span
+                        aria-label="Locked"
+                        className="grid place-items-center shrink-0"
+                        style={{
+                          width: 30,
+                          height: 30,
+                          color: "var(--muted-foreground)",
+                          fontSize: 16,
+                        }}
+                      >
+                        🔒
+                      </span>
+                    ) : isNext ? (
+                      <span
+                        className="text-[10px] uppercase tracking-[0.18em] font-extrabold px-2.5 py-1 rounded-full text-white whitespace-nowrap shrink-0"
+                        style={{ background: acc.base }}
+                      >
+                        Start
+                      </span>
+                    ) : (
+                      <span
+                        className="text-foreground/40 text-xl shrink-0 leading-none"
+                        aria-hidden
+                      >
+                        →
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        {/* Desktop-only side preview pane — Ratio-Rumble-style "box
+            beside the list" showing the currently-selected enemy with
+            their monster portrait and stats. Sticky so it follows the
+            user as they scroll the list. Hidden on mobile. */}
+        <aside className="hidden md:block md:sticky md:top-6">
+          <RumblePreviewPane
+            idx={previewIdx}
+            locked={previewIdx > unlockCeiling}
+            onStart={() => {
+              if (previewIdx > unlockCeiling) {
+                hapticError();
+                return;
+              }
+              onStart(previewIdx);
+            }}
+          />
+        </aside>
+      </div>
 
       <style jsx>{`
         .rumble-level-card { transition: transform 140ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-        .rumble-level-card:active { transform: scale(0.98); }
+        .rumble-level-card:active:not(:disabled) { transform: scale(0.98); }
       `}</style>
+    </div>
+  );
+}
+
+/**
+ * The "box beside the list" — shows the currently-hovered or
+ * currently-selected enemy at a larger size, with their monster
+ * portrait, name, HP, and a start CTA. Desktop-only.
+ */
+function RumblePreviewPane({
+  idx,
+  locked,
+  onStart,
+}: {
+  idx: number;
+  locked: boolean;
+  onStart: () => void;
+}) {
+  const e = ENEMIES[idx];
+  if (!e) return null;
+  const acc = accentVars(e.accent);
+  return (
+    <div
+      className="rounded-3xl p-5 text-center"
+      style={{
+        background: "var(--surface)",
+        border: "1px solid var(--border)",
+        boxShadow: "0 12px 28px -12px rgba(15,18,28,0.18)",
+      }}
+    >
+      {/* Big monster tile */}
+      <div
+        className="mx-auto grid place-items-center mb-4"
+        style={{
+          width: 140,
+          height: 140,
+          borderRadius: 32,
+          background: locked ? "var(--muted)" : acc.base,
+          boxShadow: locked ? "none" : `0 12px 22px -8px ${acc.deep}`,
+          color: "white",
+        }}
+      >
+        <EnemyMonsterLarge index={idx} accent={e.accent} size={140} />
+      </div>
+
+      <div
+        className="text-[10px] uppercase tracking-[0.32em] font-extrabold mb-1"
+        style={{ color: locked ? "var(--muted-foreground)" : acc.deep }}
+      >
+        Level {idx + 1}
+      </div>
+      <h3 className="text-xl font-extrabold tracking-tight mb-1">{e.name}</h3>
+
+      <div className="text-sm text-muted-foreground tabular-nums mb-5">
+        {e.maxHp} HP
+      </div>
+
+      {locked ? (
+        <div
+          className="text-[12px] font-bold flex items-center justify-center gap-1.5"
+          style={{ color: "var(--muted-foreground)" }}
+        >
+          🔒 Clear the previous level to unlock
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={onStart}
+          className="press w-full h-12 rounded-full text-white text-sm font-extrabold tracking-tight"
+          style={{
+            background: acc.base,
+            boxShadow: `0 5px 0 ${acc.deep}`,
+          }}
+        >
+          Start →
+        </button>
+      )}
     </div>
   );
 }
