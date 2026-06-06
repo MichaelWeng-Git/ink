@@ -61,6 +61,21 @@ export async function POST(req: NextRequest) {
   // Hint Chinese — Whisper is multilingual but a language hint sharpens
   // accuracy for our use case. (It will still transcribe English fine.)
   outForm.append("language", "zh");
+  // Whisper's `prompt` parameter biases its vocabulary distribution
+  // toward words/styles it expects to hear. User: "输入的这个内容,
+  // 要和 Typeless 一样准确". Stuffing it with a Mò Mò / HSK-style
+  // mini-corpus (greetings + everyday verbs + Mò Mò's name +
+  // tone-marked-style register) gives the recogniser real priors —
+  // catches "默默" instead of "末末/陌陌", "喜欢" instead of "稀贯",
+  // etc. Standard Whisper trick.
+  outForm.append(
+    "prompt",
+    "你好默默。我想学中文。我喜欢喝茶，吃苹果。今天我去学校。谢谢你的帮助。请再说一遍。",
+  );
+  // Lower temperature → less creative substitution. Default is 0
+  // already in OpenAI's API but pinning it stops the SDK from ever
+  // sampling an alternate transcription.
+  outForm.append("temperature", "0");
 
   try {
     const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {

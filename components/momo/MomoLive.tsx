@@ -125,21 +125,38 @@ export default function MomoLive() {
           en: string;
           mood: Mood;
         };
-        // Show the text IMMEDIATELY. Previously waited for audio
-        // `onplay` to fire — but if the TTS API failed or the browser
-        // refused autoplay, onplay never fired and the user saw no
-        // reply at all ("Mò Mò 只能发问候语"). Always render the
-        // text, then play audio in the background.
-        appendTurn({
-          role: "assistant",
-          content: reply.hanzi,
-          pinyin: reply.pinyin,
-          en: reply.en,
-          mood: reply.mood,
-          ts: Date.now(),
-        });
+        // Sync subtitle with audio. User: "字幕出来很久，音频才会播放".
+        // Strategy: defer appendTurn until audio actually starts
+        // playing (speakAndWait's onStart callback fires on the
+        // <audio> 'play' event). If audio NEVER starts within 2.5s
+        // (TTS failed, autoplay blocked, network slow), fall back to
+        // showing the text anyway so the user is never staring at a
+        // silent screen with no reply.
+        let shown = false;
+        const showText = () => {
+          if (shown) return;
+          shown = true;
+          appendTurn({
+            role: "assistant",
+            content: reply.hanzi,
+            pinyin: reply.pinyin,
+            en: reply.en,
+            mood: reply.mood,
+            ts: Date.now(),
+          });
+        };
+        const fallbackTimer = window.setTimeout(showText, 2500);
         setState("speaking");
-        await speakAndWait(reply.hanzi);
+        await speakAndWait(reply.hanzi, {
+          onStart: () => {
+            window.clearTimeout(fallbackTimer);
+            showText();
+          },
+        });
+        // Safety net — if onStart never fired AND timeout was cleared
+        // somehow, paint the text now.
+        window.clearTimeout(fallbackTimer);
+        showText();
       } catch (e) {
         console.error("[momo] sendText error", e);
         appendTurn({

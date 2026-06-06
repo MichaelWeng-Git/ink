@@ -68,8 +68,13 @@ export async function POST(req: NextRequest) {
       model: MODEL,
       voice: voice as "alloy",
       input: text,
+      // User: "声音感觉不像自然人说的... 中间卡顿很多, 需要等待
+      // 很久才会说下一个字". The previous "clear, slow" hint was
+      // making the model pause between syllables like a textbook
+      // tape. Switched to natural conversational pacing — same warmth,
+      // no robotic gaps, no over-articulation.
       instructions:
-        "Speak in clear, slow Mandarin Chinese. Warm, calm, female teacher voice.",
+        "Speak natural conversational Mandarin Chinese like a warm friend talking to you. Smooth, flowing pace — no pauses between characters, no over-articulation. Friendly and lively, not slow or formal.",
     });
     buf = Buffer.from(await speech.arrayBuffer());
   } catch (e) {
