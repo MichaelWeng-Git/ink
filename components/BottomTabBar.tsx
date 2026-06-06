@@ -93,7 +93,11 @@ export default function BottomTabBar() {
       <ul
         className="pointer-events-auto mx-auto max-w-md grid grid-cols-4 gap-1 p-2 rounded-[26px]"
         style={{
-          background: "linear-gradient(135deg, #1b2240 0%, #0d1124 100%)",
+          // Pushed to true near-black per user "add some colour black
+          // to make it more not kid". Was #1b2240 → #0d1124 (deep
+          // indigo). Now #161826 → #060810 (matte tech-black with a
+          // hair of warmth). Same shape, more grown-up surface.
+          background: "linear-gradient(135deg, #161826 0%, #060810 100%)",
           // Duolingo-tier double shadow: a soft far halo for elevation
           // off the page, plus a tight 1px white-glaze rim on top for
           // the "lit from above" tile feel. Replaces the previous

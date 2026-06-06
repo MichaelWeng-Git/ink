@@ -4,12 +4,22 @@
   /* Warm cream chassis — like rice paper, but lighter and more inviting */
   --background: #f5efde;
   --surface: #ffffff;
-  --foreground: #2a2942;
+  /* Ink — pushed darker per user: "maybe add some colour black to make
+     it more not kid". Was #2a2942 (a friendly indigo). Now #14162a —
+     still has the faintest warm-blue undertone so it doesn't go cold
+     and surgical, but reads as near-black against the cream paper.
+     Single-token change ripples through every text + dark surface,
+     so the whole app feels more authoritative without a redesign. */
+  --foreground: #14162a;
+  /* True jet — reserved for premium accents (CTAs, splash, deep
+     stages) where pure black reads more "future tech" than the
+     warmer ink. Use sparingly to keep the brand from feeling cold. */
+  --ink-jet: #060810;
   --muted: #f1ece1;
-  --muted-foreground: #6a6885;
+  --muted-foreground: #5a586f;
   --border: #e6dfce;
   --input: #e6dfce;
-  --ring: #2a2942;
+  --ring: #14162a;
 
   /* Friendly Chinese palette — no red dominance, warm honey-teal-jade lead */
   --cinnabar: #e89a3c; /* honey — was 朱砂 red, now warm gold */
@@ -72,15 +82,19 @@
 }
 
 html.dark {
-  /* Paper-night — deep warm indigo, not black */
-  --background: #1d1f2e;
-  --surface: #262838;
+  /* Paper-night — used to be a deep warm indigo (#1d1f2e). Pushed to a
+     truer near-black so dark mode feels like a "tech" surface rather
+     than a stage curtain. Cream foreground unchanged so contrast
+     stays generous. */
+  --background: #0c0e16;
+  --surface: #15172a;
   --foreground: #f0ecdc;
-  --muted: #2a2c3c;
+  --muted: #1c1e30;
   --muted-foreground: #a8a4b8;
-  --border: #383a4c;
-  --input: #383a4c;
+  --border: #2a2c40;
+  --input: #2a2c40;
   --ring: #f0ecdc;
+  --ink-jet: #000000;
 
   --cinnabar: #f4b46a; /* honey-light on dark */
   --cinnabar-soft: #2e2618;

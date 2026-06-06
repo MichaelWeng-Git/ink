@@ -22,7 +22,7 @@ export default function PlayHero({ className = "" }: { className?: string }) {
           background: `
             radial-gradient(at 88% 110%, color-mix(in oklab, var(--cinnabar) 50%, transparent) 0%, transparent 60%),
             radial-gradient(at 0% 0%, color-mix(in oklab, var(--plum) 45%, transparent) 0%, transparent 55%),
-            linear-gradient(135deg, #1b2240 0%, #0d1124 100%)
+            linear-gradient(135deg, #161826 0%, #060810 100%)
           `,
           // Soft drop shadow only — the hard `0 6px 0` ledge looked
           // like a rectangular slab under the rounded card on phones.
