@@ -194,6 +194,16 @@ export function applyMatchResult(
     history: [summary, ...s.history].slice(0, 20),
   };
   writeDuel(next);
+  // Also bump the monthly Duel season tally so /profile/medals can
+  // surface "matches this month" + later award a monthly badge.
+  // Dynamic import to avoid a load-time cycle with duel-seasons.ts.
+  if (typeof window !== "undefined") {
+    void import("@/lib/duel-seasons")
+      .then((m) =>
+        m.recordSeasonMatch(won ? "win" : draw ? "draw" : "loss"),
+      )
+      .catch(() => {});
+  }
   return next;
 }
 

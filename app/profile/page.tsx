@@ -5,7 +5,6 @@ import OptionTile from "@/components/ui/OptionTile";
 import LensCountTile from "@/components/profile/LensCountTile";
 import {
   TreasureChestIcon,
-  HanziDexIcon,
   MedalIcon,
   SettingsGearIcon,
   AboutBookIcon,
@@ -55,27 +54,21 @@ export default function ProfileHub() {
             tab. Everything lives under /profile/vault.
             Custom coin-pile SVG instead of the "金" hanzi — user:
             "现在为什么外面还是'金'这个字，而不是一个 logo？" */}
+        {/* Collection trimmed to two tiles per user — Hanzi-dex deleted
+            ("Medals 和 Hanzi-dex 里面摆的东西都一样... Hanzi-dex 没什
+            么用"). Vault's gray sub-line ("Coins · Mò Mò outfits.")
+            also dropped — the title carries it. */}
         <OptionTile
           href="/profile/vault"
           hanzi="金"
           label="Vault"
-          sub="Coins · Mò Mò outfits."
           tint="apricot"
           icon={<TreasureChestIcon />}
         />
         <OptionTile
-          href="/profile/words"
-          hanzi="字"
-          label="Hanzi-dex"
-          sub="Every character is a card."
-          tint="cinnabar"
-          icon={<HanziDexIcon />}
-        />
-        <OptionTile
           href="/profile/medals"
           hanzi="章"
-          label="Tier & medals"
-          sub="Your battle frame and achievements."
+          label="Medals"
           tint="plum"
           icon={<MedalIcon />}
         />

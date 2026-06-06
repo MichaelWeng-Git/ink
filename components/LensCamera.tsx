@@ -81,7 +81,17 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
       const data = (await res.json()) as Result;
       hapticSuccess();
       setResult(data);
-      recordLens({ hanzi: data.hanzi, pinyin: data.pinyin, en: data.en });
+      // Save the capture with a small JPEG thumbnail so the history
+      // page can show the actual photo (not just text) — user: "之后
+      // 要改成点击文字就能查看对应的照片". Keep the thumbnail tiny
+      // (~160px wide, q=0.6) so 200 entries don't blow up localStorage.
+      const thumb = await makeThumbnail(file, 160, 0.6).catch(() => undefined);
+      recordLens({
+        hanzi: data.hanzi,
+        pinyin: data.pinyin,
+        en: data.en,
+        thumb,
+      });
       setTimeout(() => speak(data.hanzi), 200);
     } catch (err) {
       hapticError();
@@ -358,6 +368,40 @@ function ResultCard({ result }: { result: Result }) {
       )}
     </div>
   );
+}
+
+/**
+ * Downscale a captured photo to a square-ish thumbnail JPEG dataURL.
+ * Used to store a small preview alongside the Lens history entry so
+ * the history page can show actual photos (not just text + hanzi).
+ *
+ * Aim for ~160px wide @ q=0.6 — that's ~8-15 KB per entry; 200
+ * entries × 15 KB = ~3 MB, well within localStorage's typical 5-10 MB
+ * budget. If anything fails (decode error, OOM), just return undefined
+ * and the entry saves without a thumb.
+ */
+async function makeThumbnail(
+  file: File,
+  maxWidth: number,
+  quality: number,
+): Promise<string | undefined> {
+  if (typeof window === "undefined") return undefined;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const ratio = bitmap.height / bitmap.width;
+    const w = Math.min(maxWidth, bitmap.width);
+    const h = Math.round(w * ratio);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return undefined;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+    return canvas.toDataURL("image/jpeg", quality);
+  } catch {
+    return undefined;
+  }
 }
 
 // Defensive: keep Image import used so eslint doesn't error if we

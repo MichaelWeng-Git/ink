@@ -25,34 +25,72 @@ function frame(children: React.ReactNode, size: number) {
   );
 }
 
-/** Vault — treasure chest with a bursting gold + sparkle. */
+/** Vault — wooden treasure chest with gold trim, lock, and spilling
+ *  coins. Uses explicit colours (wood brown + gold) instead of
+ *  currentColor so it reads as a real chest, not a monochrome silhouette.
+ *  User: "那个宝箱应该是木头质感的棕色，旁边包裹着金色". */
 export function TreasureChestIcon({ size = 26 }: IconProps) {
+  const wood = "#7a4a2a";       // walnut brown
+  const woodDark = "#5a3520";   // shadowed wood
+  const woodLight = "#9b6238";  // highlighted wood plank
+  const gold = "#e0b047";       // bright gold trim + coins
+  const goldDark = "#a07a20";   // gold shadow
   return frame(
     <g stroke="none">
-      {/* Lid — slightly lifted, with a curve so it reads as "open" */}
+      {/* Lid — curved top so it reads as a domed chest */}
       <path
         d="M3 11 Q 3 6, 12 6 Q 21 6, 21 11 L 21 12 L 3 12 z"
-        fill="currentColor"
-        opacity={0.95}
+        fill={wood}
       />
-      {/* Lid band */}
-      <rect x={3} y={10} width={18} height={1.4} fill="white" opacity={0.55} />
-      {/* Body */}
-      <rect x={3} y={12} width={18} height={8} rx={1.6} fill="currentColor" />
-      {/* Mid horizontal plank line */}
-      <rect x={3} y={15} width={18} height={1} fill="white" opacity={0.35} />
-      {/* Lock plate */}
-      <rect x={10.5} y={13.5} width={3} height={4} rx={0.6} fill="white" opacity={0.9} />
-      <circle cx={12} cy={15} r={0.7} fill="currentColor" />
-      <rect x={11.6} y={15.4} width={0.8} height={1.6} fill="currentColor" />
-      {/* Two gold coins spilling out the top */}
-      <circle cx={7} cy={9.2} r={1.4} fill="white" opacity={0.95} />
-      <circle cx={17} cy={9} r={1.6} fill="white" opacity={0.95} />
-      {/* Sparkle top-right */}
+      {/* Lid grain — two faint lighter arcs for wood texture */}
       <path
-        d="M19.5 3 L 20 4.4 L 21.4 5 L 20 5.6 L 19.5 7 L 19 5.6 L 17.6 5 L 19 4.4 z"
+        d="M5 9.5 Q 12 7.2, 19 9.5"
+        fill="none"
+        stroke={woodLight}
+        strokeWidth={0.6}
+        opacity={0.7}
+      />
+      {/* Gold top + bottom rim of the lid */}
+      <rect x={2.6} y={11.6} width={18.8} height={1.1} fill={gold} />
+      <rect x={2.6} y={5.6}  width={0}    height={0}   fill={gold} />
+      {/* Body */}
+      <rect x={3} y={12.6} width={18} height={7.4} rx={1.4} fill={wood} />
+      {/* Body grain — mid plank line */}
+      <rect x={3.4} y={16}   width={17.2} height={0.7} fill={woodLight} opacity={0.55} />
+      {/* Gold corner brackets — front left + front right */}
+      <path
+        d="M3 12.6 L 3 14.4 L 4.4 14.4 L 4.4 12.6 z M 3 18.2 L 3 20 L 4.4 20 L 4.4 18.2 z"
+        fill={gold}
+      />
+      <path
+        d="M21 12.6 L 21 14.4 L 19.6 14.4 L 19.6 12.6 z M 21 18.2 L 21 20 L 19.6 20 L 19.6 18.2 z"
+        fill={gold}
+      />
+      {/* Gold lock plate centre */}
+      <rect x={10.5} y={13.6} width={3} height={4.2} rx={0.5} fill={gold} />
+      <rect x={10.5} y={13.6} width={3} height={4.2} rx={0.5} fill="none" stroke={goldDark} strokeWidth={0.4} />
+      {/* Keyhole */}
+      <circle cx={12} cy={15.1} r={0.65} fill={woodDark} />
+      <rect x={11.65} y={15.4} width={0.7} height={1.6} fill={woodDark} />
+      {/* Two gold coins spilling out the top */}
+      <circle cx={6.6} cy={9.2} r={1.55} fill={gold} />
+      <circle cx={6.6} cy={9.2} r={1.55} fill="none" stroke={goldDark} strokeWidth={0.3} />
+      <circle cx={17.4} cy={8.8} r={1.75} fill={gold} />
+      <circle cx={17.4} cy={8.8} r={1.75} fill="none" stroke={goldDark} strokeWidth={0.3} />
+      {/* Tiny ¥ stamp on the bigger coin so it reads as currency, not a button */}
+      <path
+        d="M16.5 8.2 L 17.4 8.7 L 18.3 8.2 M 16.5 9 L 18.3 9"
+        stroke={goldDark}
+        strokeWidth={0.4}
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* Sparkle top-right — picks up currentColor so the apricot-deep
+          chip palette still tints SOMETHING in the icon */}
+      <path
+        d="M19.8 2.8 L 20.3 4.2 L 21.7 4.7 L 20.3 5.2 L 19.8 6.6 L 19.3 5.2 L 17.9 4.7 L 19.3 4.2 z"
         fill="currentColor"
-        opacity={0.85}
+        opacity={0.9}
       />
     </g>,
     size,
