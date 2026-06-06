@@ -45,6 +45,17 @@ export default function LoginCard() {
   // nothing flickers underneath.
   const [redirecting, setRedirecting] = useState(false);
 
+  // Hard safety: if the redirecting overlay is ever up for more than
+  // 8 seconds, force it down. Nothing about the sign-in flow should
+  // legitimately need that long; if it does, the user shouldn't be
+  // staring at "Signing you in…" — they should at least see the
+  // login card and be able to retry.
+  useEffect(() => {
+    if (!redirecting) return;
+    const id = window.setTimeout(() => setRedirecting(false), 8000);
+    return () => window.clearTimeout(id);
+  }, [redirecting]);
+
   const configured = isSupabaseConfigured();
 
   // Watch for auth changes — covers session restored on reload AND
@@ -91,17 +102,29 @@ export default function LoginCard() {
           }
 
           // Returning user — pull cloud progress, then show the
-          // "Welcome back" interstitial with a Continue → button (the
-          // user explicitly wants the success acknowledgement back).
-          // The redirecting overlay stays up DURING pullAndMerge so
-          // there's no half-drawn interstitial flash; once pull is
-          // done we drop the overlay and the Welcome card paints. If
-          // pull fails, drop the overlay anyway — the card still
-          // appears with whatever local data we have.
+          // "Welcome back" interstitial with a Continue → button.
+          //
+          // CRITICAL: pullAndMerge() can HANG silently when Supabase
+          // is slow / a serverless cold-starts / the network drops.
+          // The await would never resolve and the user gets stuck on
+          // "Signing you in…" indefinitely (the bug the user just hit
+          // — screenshot stuck on the cream overlay with the 墨 mark).
+          //
+          // Fix: race the pull against a 4-second hard timeout. If
+          // the timeout wins we proceed anyway — the rest of the sync
+          // layer will catch up in the background, and the user lands
+          // on /today with their local data instead of staring at a
+          // forever overlay.
           try {
-            await pullAndMerge();
+            const timeout = new Promise<void>((resolve) =>
+              window.setTimeout(resolve, 4000),
+            );
+            await Promise.race([
+              pullAndMerge().catch(() => {}),
+              timeout,
+            ]);
           } catch {
-            // Network / pull error — fall back to whatever's local.
+            // Belt-and-braces — even the race shouldn't throw.
           }
           if (!isOnboarded()) {
             // Not onboarded — they need to pick a level, can't just
