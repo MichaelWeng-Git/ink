@@ -14,6 +14,15 @@ import type { User } from "@supabase/supabase-js";
 
 export default function AuthMenu() {
   const [user, setUser] = useState<User | null>(null);
+  // CRITICAL: separate "we haven't asked yet" from "we asked and got
+  // null". Without this, AuthMenu paints the sign-in button instantly
+  // on every mount (e.g. after the post-login redirect lands on /today
+  // and TopRightControls remounts). User clicks the avatar before
+  // getUser() resolves → routes to /login → signs in → lands back on
+  // /today → AuthMenu remounts → instantly paints "Sign in" again → loop.
+  // ("我点进账号，它就让我登录，然后登录完还自动给我传送到主页面，
+  //  主页面我再点右上角，它又让我登录…")
+  const [loaded, setLoaded] = useState(false);
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
@@ -23,16 +32,24 @@ export default function AuthMenu() {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
+    if (!isSupabaseConfigured()) {
+      setLoaded(true);
+      return;
+    }
     const supabase = getSupabase();
-    if (!supabase) return;
+    if (!supabase) {
+      setLoaded(true);
+      return;
+    }
 
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user ?? null);
+      setLoaded(true);
     });
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      setLoaded(true);
     });
     return () => {
       sub.subscription.unsubscribe();
@@ -78,8 +95,23 @@ export default function AuthMenu() {
     setOpen(false);
   };
 
-  // Signed-out: skip the dropdown entirely — link straight to /login so the
-  // sign-in experience is a full page, not a cramped popover.
+  // Neutral placeholder while we're asking Supabase whether there's a
+  // session. Same w-9 h-9 footprint as the real chip so layout doesn't
+  // jump. Critically — NOT a Link to /login. If we rendered the sign-
+  // in link here and the user happened to click, they'd ricochet to
+  // /login even though they're already signed in (the exact loop the
+  // user just reported).
+  if (!loaded) {
+    return (
+      <div
+        aria-hidden
+        className="w-9 h-9 rounded-full bg-muted ring-1 ring-border"
+      />
+    );
+  }
+
+  // Signed-out: skip the dropdown entirely — link straight to /login
+  // so the sign-in experience is a full page, not a cramped popover.
   if (supabaseConfigured && !user) {
     return (
       <Link
