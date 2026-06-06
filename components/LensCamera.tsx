@@ -16,6 +16,10 @@ type Result = {
   hanzi: string;
   pinyin: string;
   en: string;
+  /** Optional bbox (object mode only) as image-percentages — drives
+   *  the "we identified THIS region" corner brackets drawn on top of
+   *  the preview after the LLM lands. */
+  bbox?: { x: number; y: number; w: number; h: number };
   example: { hanzi: string; pinyin: string; en: string };
 };
 
@@ -188,14 +192,19 @@ export default function LensCamera({ autoOpen = false }: { autoOpen?: boolean })
                 disabled={loading}
               />
 
-              {loading && (
-                <div className="absolute inset-0 bg-foreground/40 backdrop-blur-sm grid place-items-center">
-                  <div className="bg-surface rounded-full px-4 py-2 flex items-center gap-2 text-sm font-bold">
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
-                    Reading…
-                  </div>
-                </div>
-              )}
+              {/* Animated scan line while we're waiting for the LLM.
+                  User: "你能不能圈出识别的物品？... 加一个扫描的特效".
+                  Bright cinnabar bar sweeps top→bottom over the photo
+                  with a glow halo, repeating every 1.4s. Same dim
+                  backdrop + 'Reading…' chip as before so the message
+                  is still readable. */}
+              {loading && <ScanSweep />}
+
+              {/* Bbox brackets — only after a result lands AND the
+                  server gave us a region. Four L-shaped corners pop
+                  in with a brief scale animation so the user clearly
+                  sees "we identified THIS object". */}
+              {!loading && result?.bbox && <BboxBrackets bbox={result.bbox} />}
             </div>
           )}
 
@@ -354,6 +363,164 @@ function ResultCard({ result }: { result: Result }) {
 // Defensive: keep Image import used so eslint doesn't error if we
 // later swap the <img> for next/image.
 export const _typeKeepalive: typeof Image | undefined = undefined;
+
+/**
+ * Cinnabar sweep that runs while the LLM is reading the photo.
+ * Top-to-bottom thin gradient bar with a glow halo, looping forever.
+ * Also paints a faint cinnabar tint over the whole image and the
+ * existing "Reading…" chip on top so the message still reads.
+ */
+function ScanSweep() {
+  return (
+    <div className="absolute inset-0 pointer-events-none">
+      {/* Tinted dim layer */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(15,18,28,0.18) 0%, rgba(200,54,45,0.10) 100%)",
+          backdropFilter: "blur(2px)",
+        }}
+      />
+      {/* The sweeping bar */}
+      <div className="lens-scan-bar" aria-hidden />
+      {/* Reading… chip */}
+      <div className="absolute inset-0 grid place-items-center">
+        <div className="bg-surface/95 rounded-full px-4 py-2 flex items-center gap-2 text-sm font-bold shadow">
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden />
+          Scanning…
+        </div>
+      </div>
+      <style jsx>{`
+        .lens-scan-bar {
+          position: absolute;
+          left: 0;
+          right: 0;
+          top: 0;
+          height: 18%;
+          background: linear-gradient(
+            180deg,
+            transparent 0%,
+            rgba(255, 130, 100, 0.0) 20%,
+            rgba(255, 130, 100, 0.55) 45%,
+            rgba(255, 255, 255, 0.9) 50%,
+            rgba(255, 130, 100, 0.55) 55%,
+            rgba(255, 130, 100, 0.0) 80%,
+            transparent 100%
+          );
+          filter: blur(1px);
+          animation: lensScanSweep 1.6s ease-in-out infinite;
+        }
+        @keyframes lensScanSweep {
+          0%   { transform: translateY(-20%); opacity: 0.25; }
+          15%  { opacity: 1; }
+          85%  { opacity: 1; }
+          100% { transform: translateY(620%); opacity: 0; }
+        }
+      `}</style>
+    </div>
+  );
+}
+
+/**
+ * Four L-shaped corner brackets framing the identified object. bbox
+ * coords are image-percentages (origin top-left) so they map cleanly
+ * onto the relative-positioned preview wrapper. Each corner pops in
+ * with a brief scale animation so the brackets don't just appear flat.
+ */
+function BboxBrackets({
+  bbox,
+}: {
+  bbox: { x: number; y: number; w: number; h: number };
+}) {
+  const { x, y, w, h } = bbox;
+  const corner = 18; // px length of each L-arm
+  const color = "var(--cinnabar)";
+  const thick = 3;
+  const cornerCommon: React.CSSProperties = {
+    position: "absolute",
+    width: corner,
+    height: corner,
+    pointerEvents: "none",
+    animation: "lensBboxPop 380ms cubic-bezier(0.2, 1.4, 0.3, 1) both",
+  };
+  return (
+    <div
+      className="absolute pointer-events-none"
+      style={{
+        left:   `${x}%`,
+        top:    `${y}%`,
+        width:  `${w}%`,
+        height: `${h}%`,
+      }}
+      aria-hidden
+    >
+      {/* Top-left */}
+      <span
+        style={{
+          ...cornerCommon,
+          left: 0,
+          top: 0,
+          borderTop:  `${thick}px solid ${color}`,
+          borderLeft: `${thick}px solid ${color}`,
+          borderTopLeftRadius: 4,
+        }}
+      />
+      {/* Top-right */}
+      <span
+        style={{
+          ...cornerCommon,
+          right: 0,
+          top: 0,
+          borderTop:   `${thick}px solid ${color}`,
+          borderRight: `${thick}px solid ${color}`,
+          borderTopRightRadius: 4,
+          animationDelay: "60ms",
+        }}
+      />
+      {/* Bottom-left */}
+      <span
+        style={{
+          ...cornerCommon,
+          left: 0,
+          bottom: 0,
+          borderBottom: `${thick}px solid ${color}`,
+          borderLeft:   `${thick}px solid ${color}`,
+          borderBottomLeftRadius: 4,
+          animationDelay: "120ms",
+        }}
+      />
+      {/* Bottom-right */}
+      <span
+        style={{
+          ...cornerCommon,
+          right: 0,
+          bottom: 0,
+          borderBottom: `${thick}px solid ${color}`,
+          borderRight:  `${thick}px solid ${color}`,
+          borderBottomRightRadius: 4,
+          animationDelay: "180ms",
+        }}
+      />
+      {/* Soft inner glow so the box doesn't read as a hard frame */}
+      <span
+        style={{
+          position: "absolute",
+          inset: 0,
+          boxShadow: `inset 0 0 0 1px rgba(200,54,45,0.25)`,
+          borderRadius: 6,
+        }}
+      />
+      <style jsx>{`
+        @keyframes lensBboxPop {
+          0%   { opacity: 0; transform: scale(0.6); }
+          70%  { opacity: 1; transform: scale(1.08); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+      `}</style>
+    </div>
+  );
+}
 
 /**
  * Floating language-mode switcher — sits on top of the preview image,

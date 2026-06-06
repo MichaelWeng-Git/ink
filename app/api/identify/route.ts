@@ -26,6 +26,10 @@ type IdentifyResult = {
   hanzi: string;
   pinyin: string;
   en: string;
+  /** Optional bounding box (object mode only) as image-percentages.
+   *  Lets the client draw "we identified THIS region" corner brackets
+   *  on top of the preview. */
+  bbox?: { x: number; y: number; w: number; h: number };
   example: {
     hanzi: string;
     pinyin: string;
@@ -46,6 +50,7 @@ Shape:
   "hanzi": "...",     // 1-3 char word (compounds up to 5 OK)
   "pinyin": "...",    // tone marks
   "en": "...",        // 1-2 word English gloss
+  "bbox": { "x": 0-100, "y": 0-100, "w": 0-100, "h": 0-100 },  // % of image; tight bounding box around the identified object. omit if the object fills most of the frame.
   "example": {
     "hanzi": "...",   // ONE simple sentence using the word (HSK 1-2 vocab)
     "pinyin": "...",
@@ -57,6 +62,7 @@ Rules:
 - Pick the most prominent / teachable concept.
 - If people are in frame, pick a teachable NOUN ("学生", "老师", "婴儿") — not a face description.
 - Stay simple. Native Chinese kids would know it.
+- bbox: estimate where in the photo the object actually sits (origin top-left, x/y/w/h all percentages). Be GENEROUS — pad ~10% so the box reads as "circling" not "cropping". Skip the field entirely if the object IS the whole frame.
 - If nothing identifiable, return {"kind":"object","hanzi":"","pinyin":"","en":"","example":{"hanzi":"","pinyin":"","en":""}}.`,
 
   zh2en: `You translate Chinese text in photos to English. The photo contains CHINESE writing — signs, menus, screens, books, packaging. Reply ONLY in strict JSON.
@@ -205,11 +211,31 @@ export async function POST(req: Request) {
     ? { hanzi: 200, pinyin: 400, en: 400, exHanzi: 800, exPin: 1600, exEn: 1200 }
     : { hanzi: 30,  pinyin: 60,  en: 60,  exHanzi: 120, exPin: 240,  exEn: 240 };
 
+  // Optional bbox passthrough (object mode only) — used by the client
+  // to draw "we identified THIS region" corner brackets over the
+  // preview image. Coerce to numbers + clamp to [0,100] so a wonky
+  // LLM response can't push the box off the image.
+  let bbox: { x: number; y: number; w: number; h: number } | undefined;
+  if (kind === "object" && parsed.bbox && typeof parsed.bbox === "object") {
+    const raw = parsed.bbox as { x?: unknown; y?: unknown; w?: unknown; h?: unknown };
+    const clamp = (v: unknown) =>
+      Math.max(0, Math.min(100, Number(v) || 0));
+    const x = clamp(raw.x);
+    const y = clamp(raw.y);
+    const w = clamp(raw.w);
+    const h = clamp(raw.h);
+    // Reject obviously bad boxes (entire image, or zero size).
+    if (w >= 4 && h >= 4 && (w < 98 || h < 98)) {
+      bbox = { x, y, w, h };
+    }
+  }
+
   return NextResponse.json({
     kind,
     hanzi:  String(parsed.hanzi).slice(0, cap.hanzi),
     pinyin: String(parsed.pinyin).slice(0, cap.pinyin),
     en:     String(parsed.en).slice(0, cap.en),
+    bbox,
     example: {
       hanzi:  String(parsed.example?.hanzi  ?? "").slice(0, cap.exHanzi),
       pinyin: String(parsed.example?.pinyin ?? "").slice(0, cap.exPin),
