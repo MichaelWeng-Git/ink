@@ -1007,13 +1007,21 @@ function DoneView({
   return (
     <div
       className="fade-up text-center"
-      // Push the whole done-screen below the iPhone Dynamic Island.
-      // Without this, the big "成" hanzi rendered at y=0 and the Island
-      // ate the top half of it ("现在那些字都被灵动岛挡住了"). The
-      // sibling playing-phase wrapper already had this; DoneView was
-      // the lone hold-out.
+      // Push the whole done-screen down so the big "成" hanzi never
+      // touches the top edge — same fix works for every iPhone, not
+      // just 14 Pro+. User: "iPhone 14 以上啊，就是正常. 你就不能把
+      // 整个往下移一点吗？这样不是 iPhone 14 都能行啊？".
+      //
+      // max() takes whichever is larger:
+      //   - the safe-area inset + 18px (handles Dynamic Island /
+      //     notch on 14 Pro+, X-13 series)
+      //   - a hard 72px floor (handles 14 non-Pro, SE, older iPhones
+      //     where env(safe-area-inset-top) reports 0 in PWA mode)
+      // So the calligraphy starts well clear of the status bar on
+      // every device, not just ones with a reported inset.
       style={{
-        paddingTop: "calc(env(safe-area-inset-top, 0px) + 18px)",
+        paddingTop:
+          "max(72px, calc(env(safe-area-inset-top, 0px) + 18px))",
       }}
     >
       <ConfettiBurst />
