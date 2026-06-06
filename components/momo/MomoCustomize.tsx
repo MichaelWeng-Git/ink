@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import InkBuddy from "@/components/InkBuddy";
 import { useMomoPrefs, type MomoPrefs } from "@/lib/momo-store";
 import { useInventory, equipOutfit } from "@/lib/inventory";
 import { OUTFITS, RARITY_COLOR, RARITY_LABEL, outfitById } from "@/lib/outfits";
 import { OutfitGlyph } from "@/components/OutfitGlyphs";
-import { hapticTap } from "@/lib/haptic";
+import { hapticTap, hapticSuccess } from "@/lib/haptic";
 
 /**
  * Customize tab — pick Mò Mò's color and conversational tone.
@@ -129,6 +130,41 @@ export default function MomoCustomize() {
           一页的最下面". Tap an owned outfit to equip; tap again to
           unequip. Empty state nudges toward /profile/vault. */}
       <OutfitsSection />
+
+      {/* Save button — user explicitly asked for one ("add the save
+          button for the cutimze page for momo"). Prefs already write
+          to localStorage on every setPrefs call (live save), so this
+          button's job is reassurance: show "Saved ✓" for 1.4s so the
+          user has confidence the choices stuck. */}
+      <CustomizeSaveButton />
+    </div>
+  );
+}
+
+function CustomizeSaveButton() {
+  const [saved, setSaved] = useState(false);
+  const onSave = () => {
+    hapticSuccess();
+    setSaved(true);
+    window.setTimeout(() => setSaved(false), 1400);
+  };
+  return (
+    <div className="mt-7">
+      <button
+        type="button"
+        onClick={onSave}
+        disabled={saved}
+        className="press w-full h-12 rounded-full text-white text-sm font-extrabold tracking-tight transition-colors"
+        style={{
+          background: saved ? "var(--jade)" : "var(--foreground)",
+          boxShadow: saved
+            ? "0 5px 0 var(--jade-deep)"
+            : "0 5px 0 color-mix(in oklab, black 25%, var(--foreground))",
+          cursor: saved ? "default" : "pointer",
+        }}
+      >
+        {saved ? "Saved ✓" : "Save"}
+      </button>
     </div>
   );
 }

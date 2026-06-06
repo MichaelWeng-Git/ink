@@ -411,7 +411,9 @@ export default function MomoLive() {
       {!typeMode && state === "idle" && thread.length === 0 && (
         <div className="w-full max-w-md px-4 mt-2 mb-1 flex flex-wrap justify-center gap-1.5">
           {[
-            "What does 内卷 mean?",
+            // User: "delete the what does something something mean" —
+            // removed the 内卷 chip. Three remaining starter prompts
+            // cover the same range (translate / how-to / culture).
             "How do I order coffee?",
             "Translate “I’m tired” to Chinese",
             "Teach me one idiom",
