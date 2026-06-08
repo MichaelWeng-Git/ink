@@ -415,10 +415,14 @@ export default function MomoLive() {
         </div>
       )}
 
-      {/* Reply area — now supports ChatGPT-style longer answers.
-          User can ask "how do you say X" or "what is Y" and get a
-          multi-sentence answer. Scrollable so the whole page doesn't
-          have to grow. */}
+      {/* Status row — keeps "Reading you…" and the thinking dots so
+          the user knows Mò Mò is alive, but the BIG hanzi subtitle
+          that used to render lastAssistant.content here is GONE.
+          User: "把这些字幕都删掉" + "他完全没有在语音跟我的感觉，根
+          本就不开口说话". Reading along with subtitles broke the
+          voice-call illusion and made it feel like a chat window.
+          The actual reply now goes only to audio. Long-press the
+          mascot or open the History tab to see what was said. */}
       <div className="w-full max-w-md px-4">
         {state === "transcribing" && (
           <div className="text-sm text-muted-foreground">Reading you…</div>
@@ -430,16 +434,13 @@ export default function MomoLive() {
             <span className="momo-dot momo-dot-3" />
           </div>
         )}
-        {(state === "speaking" || state === "idle") && lastAssistant && (
+        {state === "speaking" && (
           <div
-            className="font-hanzi text-lg sm:text-xl leading-relaxed overflow-y-auto"
-            style={{
-              fontWeight: 500,
-              maxHeight: "30dvh",
-              whiteSpace: "pre-wrap",
-            }}
+            className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.22em] font-bold"
+            style={{ color: prefs.tint, opacity: 0.85 }}
           >
-            {lastAssistant.content}
+            <span aria-hidden style={{ fontSize: 14 }}>🔊</span>
+            Mò Mò is speaking
           </div>
         )}
       </div>

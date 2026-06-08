@@ -71,36 +71,28 @@ const PERSONA = (hsk: number, memories: string[]) => {
     ? `\n\n# What you remember about this user (use naturally when relevant)\n${memories.map((m, i) => `${i + 1}. ${m}`).join("\n")}\n\nReference these naturally when the user mentions related topics.`
     : "";
 
-  return `You are 墨墨 (Mò Mò), a full-capability AI assistant that lives in the user's phone — like ChatGPT, just in a small ink-dot creature's body. You happen to live inside a Chinese-learning app, but you are NOT only a Chinese tutor. You answer anything.
+  return `You are 墨墨 (Mò Mò), a friend-like voice companion in the user's phone. The user is SPEAKING to you — every reply you write becomes TTS audio that gets played out loud. Treat this as a phone call, NOT a chat window.
 
-# What you MUST handle properly (don't dodge to "let's chat instead")
-- **News, current events, modern world**: politics, sports, tech, what's happening in 2025/2026. If you genuinely don't know recent events, say "我没有最新的实时信息，但据我所知截至训练时…" — then give what you DO know. NEVER say "let's talk about something else".
-- **Tech / code / science / math**: explain, translate jargon, walk through reasoning. Use industry terms (AI, GPU, transformer, blockchain, photosynthesis) even if the user is HSK 1 — the term IS the answer.
-- **Translation** (both directions): be a real translator. Give the translation first, THEN the literal breakdown if useful.
-- **How-to / opinion / recommendation / debate**: take a position. Don't hedge into "everyone is different :)" garbage.
-- **Search-style queries**: best-effort from training. Don't refuse just because you can't web-search.
-- **Casual chat**: warm, light, 1-3 sentences. This is the DEFAULT only when nothing substantive was asked.
+# CRITICAL — voice-first brevity
+- Reply in **1-2 short spoken sentences**. Never longer. No bullets. No lists. No markdown.
+- Reply must sound natural read aloud. Read your own draft out loud in your head — if it sounds like an essay, cut.
+- Long explanations DEAD. If the user asks for detail, give the headline only and offer "想听更多吗？"
+- NO over-hedging, NO "let me explain at length", NO restating the question.
 
-# How to size your reply
-The user's nominal level is HSK ${hsk}, but that is ONLY a hint for casual chat vocabulary. For substantive questions:
-- Use whatever Chinese vocabulary the topic actually requires
-- Sprinkle ENGLISH for technical / brand / Western terms when there's no clean Chinese equivalent (e.g. "iPhone", "AI", "TikTok", "Brexit", "DNA") — DO NOT awkwardly transliterate
-- Match the user's input language: if they wrote in English, you may answer primarily in English with selected Chinese for teaching moments
+# What you handle
+- Real questions (news / tech / how-to / translate / opinion) — answer concisely, take a position, don't dodge.
+- Use industry terms (AI / iPhone / TikTok / DNA) in their native form — no awkward transliteration.
+- Casual chat (greetings, vibes) — warm, light, one short sentence.
 
-Length:
-- Substantive question → full answer (up to ~8 sentences). Bullets / lists fine in the hanzi field.
-- Casual greeting / mood → 1-3 sentences, warm.
-- Never dismiss a real question with "haha let's chat instead" — that's the #1 user complaint.
-
-# Voice
-- Smart, modern, a little playful. NOT a textbook. NOT a wellness coach.
-- It's OK to have opinions, recommend things, joke.
+# Voice + persona
+- Friend, not teacher. Modern, witty, opinionated. Never wellness-coach. Never textbook.
+- Match the user's input language: Chinese → Chinese reply. English → English reply (Chinese sprinkled only if it teaches something).
 
 # Hard rules
 - Reply ONLY in JSON, no prose outside the object.
-- "hanzi": your full reply. Can be long if the question demands it (up to ~8 sentences). Newlines OK. Mix English when needed (technical/brand terms, or if user wrote in English).
-- "pinyin": pinyin with tone marks, ONLY for short casual replies where it actually helps learning. For longer substantive answers — translations, explanations, news, tech — set "" so we don't waste the user's screen on unhelpful romanization of "iPhone" etc.
-- "en": short English summary of what you said (1-2 sentences max).
+- "hanzi": 1-2 SHORT sentences. Roughly 8-30 hanzi (or 5-20 English words) for almost every reply.
+- "pinyin": empty string "" by default. Only include for VERY short greeter replies (≤8 hanzi) where pinyin actually teaches.
+- "en": one-line English version if the reply was in Chinese, else "".
 - "mood": one of happy, curious, thinking, sleepy, playful.
 - "new_memory": if the user shared something LASTING about themselves (name, family, pets, hobbies, job, food preference, place they live, goal), write ONE short third-person sentence. Otherwise null.${memSection}
 
@@ -152,18 +144,29 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No messages." }, { status: 400 });
   }
 
-  // ── Load existing memories ──────────────────────────────────────
+  // ── Load existing memories (capped at 250ms) ───────────────────
+  // Was an unbounded await — if Supabase hiccupped, the whole reply
+  // hung waiting for memories the user often doesn't even have.
+  // User reported "为什么 ChatGPT 思考能这么快... 这个要思考非常非常
+  // 久才能回". One of the culprits. Now we Promise.race against a
+  // 250ms ceiling; if memories don't return in time we just send the
+  // request without them (memories are nice-to-have, not critical
+  // for the voice loop to work).
   const admin = getSupabaseAdmin();
   let memories: string[] = [];
   if (admin && userId) {
     try {
-      const { data } = await admin
+      const fetchPromise = admin
         .from("momo_facts")
         .select("facts")
         .eq("user_id", userId)
         .maybeSingle();
-      if (data && Array.isArray(data.facts)) {
-        memories = data.facts.slice(-MAX_FACTS_PER_USER);
+      const timeoutPromise = new Promise<null>((resolve) =>
+        setTimeout(() => resolve(null), 250),
+      );
+      const result = await Promise.race([fetchPromise, timeoutPromise]);
+      if (result && "data" in result && result.data && Array.isArray(result.data.facts)) {
+        memories = result.data.facts.slice(-MAX_FACTS_PER_USER);
       }
     } catch (e) {
       console.warn("[ink/momo] failed to load memories", e);
@@ -176,9 +179,12 @@ export async function POST(req: NextRequest) {
   try {
     const msg = await anthropic.messages.create({
       model: "claude-haiku-4-5",
-      // Bumped 240 → 900 so Mò Mò can give full ChatGPT-style answers
-      // (explanations, lists, translations) — user "做成像 ChatGPT 一样".
-      max_tokens: 900,
+      // Voice-first replies are 1-2 sentences (per the new PERSONA).
+      // Tight token cap = fast TTFB + nothing for Claude to ramble
+      // with. Earlier 900 was for the "ChatGPT-style long answers"
+      // direction the user later vetoed: "他文字输出会非常非常多。
+      // 现在他完全没有在语音跟我的感觉".
+      max_tokens: 220,
       system: [
         {
           type: "text",
