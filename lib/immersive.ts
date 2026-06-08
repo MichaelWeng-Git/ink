@@ -11,7 +11,18 @@
  */
 export function isImmersiveRoute(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
+
+  // ── Lessons + structured learning paths ─────────────────────────
   if (pathname.startsWith("/lesson/")) return true;
+  // /grade/<n>/<lesson-id> → at least 4 segments after split.
+  if (
+    pathname.startsWith("/grade/") &&
+    pathname.split("/").filter(Boolean).length >= 3
+  ) {
+    return true;
+  }
+
+  // ── 1v1 / multiplayer ──────────────────────────────────────────
   if (
     pathname.startsWith("/duel/") &&
     pathname !== "/duel" &&
@@ -20,13 +31,8 @@ export function isImmersiveRoute(pathname: string | null | undefined): boolean {
     return true;
   }
   if (pathname.startsWith("/room/")) return true;
-  // /grade/<n>/<lesson-id> → at least 4 segments after split.
-  if (
-    pathname.startsWith("/grade/") &&
-    pathname.split("/").filter(Boolean).length >= 3
-  ) {
-    return true;
-  }
+
+  // ── Games ──────────────────────────────────────────────────────
   if (
     pathname === "/game/chinese-memes" ||
     pathname === "/game/word-dragon" ||
@@ -37,5 +43,23 @@ export function isImmersiveRoute(pathname: string | null | undefined): boolean {
     return true;
   }
   if (pathname.startsWith("/ink-rumble")) return true;
+
+  // ── Important practice flows ────────────────────────────────────
+  // User: "是所有游戏或者在课程里都得这样或者重要的一些练习". These
+  // are routes where the user is actively answering / scoring /
+  // writing — not just reading. Skipping /read/<id> and /news
+  // because those are passive consumption (a mis-tap losing your
+  // place in an article is much milder than losing a quiz streak).
+  if (pathname.startsWith("/practice/review")) return true;   // SRS queue
+  if (pathname.startsWith("/practice/pinyin")) return true;   // Tone drill ear-training
+  if (pathname.startsWith("/practice/session")) return true;  // Generic timed session
+  if (pathname.startsWith("/challenge/play")) return true;    // Daily challenge in-game
+  if (pathname.startsWith("/work")) return true;              // Tea-shop role-play
+  if (pathname === "/write/practice") return true;            // Handwriting trace
+  if (pathname === "/write/diary") return true;               // Mò Mò diary writing
+  if (pathname.startsWith("/write/") && pathname.split("/").filter(Boolean).length >= 2) {
+    return true;                                              // /write/<id> single-char trace
+  }
+
   return false;
 }
