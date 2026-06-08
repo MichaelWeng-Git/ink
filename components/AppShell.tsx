@@ -63,7 +63,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const isMarketing = MARKETING_PATHS.has(pathname);
   const isFullscreen = isFullscreenRoute(pathname);
-  const hideMobileHeader = isMarketing || isFullscreen;
+  // User: "就是不管在任何地方，上面那个功能条还是都要有的". Mobile
+  // header (Ink logo + streak + search + avatar) now shows on every
+  // signed-in page — including the previously "fullscreen" game
+  // flows. Only marketing pages (/, /login, /privacy, /terms) still
+  // hide it because those are pre-auth and look like a marketing
+  // site, not the app. Games still get `data-game-page` so the
+  // gesture lockdown CSS keeps working underneath.
+  const hideMobileHeader = isMarketing;
 
   return (
     <>
