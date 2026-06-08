@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
+import { isImmersiveRoute } from "@/lib/immersive";
+import { requestNavigation } from "@/lib/leave-guard";
 import { Command } from "cmdk";
 import { Search } from "lucide-react";
 import { grades } from "@/lib/curriculum";
@@ -18,6 +20,11 @@ type Action = {
   group: string;
   perform: (router: ReturnType<typeof useRouter>) => void;
   keywords?: string;
+  /** Destination href if this action just navigates. Lets the
+   *  invocation site route through the immersive-flow LeaveGuard
+   *  (confirm-before-leave) when applicable. Actions that DO
+   *  something other than nav can omit this. */
+  navHref?: string;
 };
 
 function buildActions(): Action[] {
@@ -78,6 +85,7 @@ function buildActions(): Action[] {
       hanzi: p.hanzi,
       group: "Go to",
       perform: (r) => r.push(p.href),
+      navHref: p.href,
       keywords: p.label.toLowerCase(),
     });
   }
@@ -90,6 +98,7 @@ function buildActions(): Action[] {
       hanzi: g.hanziNumeral,
       group: "Grades",
       perform: (r) => r.push(`/grade/${g.number}`),
+      navHref: `/grade/${g.number}`,
       keywords: `${g.title} grade ${g.number} ${g.tagline}`.toLowerCase(),
     });
     for (const l of g.lessons) {
@@ -100,6 +109,7 @@ function buildActions(): Action[] {
         hanzi: l.words[0]?.hanzi[0],
         group: "Lessons",
         perform: (r) => r.push(`/grade/${g.number}/${l.id}`),
+        navHref: `/grade/${g.number}/${l.id}`,
         keywords: `${l.title} ${l.subtitle}`.toLowerCase(),
       });
     }
@@ -163,6 +173,7 @@ function buildActions(): Action[] {
 export default function CommandPalette() {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
   const actions = useMemo(() => buildActions(), []);
 
   useEffect(() => {
@@ -246,8 +257,17 @@ export default function CommandPalette() {
                   key={a.id}
                   value={`${a.label} ${a.keywords ?? ""}`}
                   onSelect={() => {
-                    a.perform(router);
                     setOpen(false);
+                    // If this action just navigates AND we're inside
+                    // an immersive flow, route through the leave-
+                    // guard so the user sees a confirm before being
+                    // whisked away. Non-nav actions or non-immersive
+                    // routes go through the original perform path.
+                    if (a.navHref && isImmersiveRoute(pathname)) {
+                      requestNavigation(a.navHref);
+                    } else {
+                      a.perform(router);
+                    }
                   }}
                   className="flex items-center gap-3 px-3 py-2 rounded-lg cursor-pointer text-sm aria-selected:bg-muted aria-selected:text-foreground transition-colors"
                 >

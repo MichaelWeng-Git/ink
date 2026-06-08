@@ -17,6 +17,7 @@ import MomoFloatingButton from "@/components/MomoFloatingButton";
 import CelebrationOverlay from "@/components/CelebrationOverlay";
 import CoinEarnToast from "@/components/CoinEarnToast";
 import MobilePromptGuards from "@/components/MobilePromptGuards";
+import LeaveGuardOverlay from "@/components/LeaveGuardOverlay";
 import TopRightControls from "@/components/TopRightControls";
 import AppShell from "@/components/AppShell";
 import SyncBoot from "@/components/SyncBoot";
@@ -173,6 +174,11 @@ export default function RootLayout({
         {/* Landscape curtain + iPhone Safari "add to home" hint.
             Both headless until conditions trigger. */}
         <MobilePromptGuards />
+        {/* Confirm-before-leave sheet — intercepts top-bar taps
+            while inside immersive flows (lesson / game / room /
+            duel / Ink Rumble). Headless until the leave-guard
+            event fires. */}
+        <LeaveGuardOverlay />
 
         {/* AppShell renders the mobile header + the main wrapper. Marketing
             pages (/, /login, /privacy, /terms) get a clean shell with no

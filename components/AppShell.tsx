@@ -5,6 +5,7 @@ import HomeLogo from "@/components/HomeLogo";
 import CommandTrigger from "@/components/CommandTrigger";
 import AccountChip from "@/components/AccountChip";
 import StreakChip from "@/components/StreakChip";
+import { isImmersiveRoute } from "@/lib/immersive";
 // SyncChip removed — sync status is implicit, no chip needed.
 
 /**
@@ -33,30 +34,14 @@ const MARKETING_PATHS = new Set(["/", "/login", "/privacy", "/terms"]);
 //
 // Note `/grade/<n>` is a *list* page (browse lessons) — chrome stays.
 // Only `/grade/<n>/<lesson-id>` is the immersive lesson player.
+// Same set as lib/immersive.ts — kept in sync so AppShell's CSS
+// (data-game-page lockdown, main padding skips bottom-nav offset)
+// and the LeaveGuardOverlay's confirm-before-nav use one source of
+// truth. AppShell still wraps it locally because it controls layout
+// particulars; lib/immersive.ts is the canonical "user is in an
+// immersive flow" predicate other modules import.
 function isFullscreenRoute(pathname: string): boolean {
-  if (pathname.startsWith("/lesson/")) return true;
-  if (pathname.startsWith("/duel/") && pathname !== "/duel" && pathname !== "/duel/") return true;
-  if (pathname.startsWith("/room/")) return true;
-  // /grade/<n>/<lesson-id> → at least 4 segments after split. /grade/<n> is 3.
-  if (pathname.startsWith("/grade/") && pathname.split("/").filter(Boolean).length >= 3) return true;
-  // Mini-games own the whole screen — each one provides its own Back/✕.
-  // Without this, the BottomTabBar + pb-20 leak past the game's edge and
-  // the dark Meme-feed background shows a stripe under the action area
-  // ("背景颜色都渗透到旁边的功能条里了"). User feedback.
-  if (
-    pathname === "/game/chinese-memes" ||
-    pathname === "/game/word-dragon" ||
-    pathname === "/game/idiom-fill" ||
-    pathname === "/game/tone-sleuth" ||
-    pathname === "/game/brain-teaser"
-  ) return true;
-  // Ink Rumble — fullscreen game stage like Ratio Rumble. The page
-  // owns its own Back affordance inside the dark frame; the global
-  // mobile header (Ink logo + streak + search + avatar) was just
-  // chrome noise above the battle. User: "the word rumble page look
-  // very unclean and bad" + "make it look like the real ratio rumble".
-  if (pathname.startsWith("/ink-rumble")) return true;
-  return false;
+  return isImmersiveRoute(pathname);
 }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {

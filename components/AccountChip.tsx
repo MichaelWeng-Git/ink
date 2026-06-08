@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { getOnboarding } from "@/lib/onboarding";
+import { isImmersiveRoute } from "@/lib/immersive";
+import { requestNavigation } from "@/lib/leave-guard";
 
 /**
  * Inline identity surface — shown in the mobile header AND can be
@@ -96,9 +98,18 @@ export default function AccountChip({ showName = true }: { showName?: boolean })
     user.email?.split("@")[0] ||
     null;
 
+  // Confirm before leaving a game/lesson — user: "如果用户点击了上面
+  // 的 Profile 选项，你是需要一个'确认退出'按钮的".
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isImmersiveRoute(pathname)) return;
+    e.preventDefault();
+    requestNavigation("/profile");
+  };
+
   return (
     <Link
       href="/profile"
+      onClick={onClick}
       aria-label="Profile"
       className="press inline-flex items-center gap-2 pr-2.5 pl-1 h-9 rounded-full hover:bg-muted/50 transition-colors shrink-0"
     >

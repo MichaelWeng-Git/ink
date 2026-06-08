@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { isOnboarded } from "@/lib/onboarding";
+import { isImmersiveRoute } from "@/lib/immersive";
+import { requestNavigation } from "@/lib/leave-guard";
+import { usePathname } from "next/navigation";
 
 /**
  * Top-bar brand mark. Was a cinnabar-red square with `墨` in the OLD
@@ -12,6 +15,7 @@ import { isOnboarded } from "@/lib/onboarding";
  * 墨 (Ma Shan Zheng via --font-hanzi-script) + Ink wordmark.
  */
 export default function HomeLogo() {
+  const pathname = usePathname();
   const [href, setHref] = useState("/");
 
   useEffect(() => {
@@ -21,8 +25,18 @@ export default function HomeLogo() {
     return () => window.removeEventListener("ink:onboarding", handler);
   }, []);
 
+  // Inside a game / lesson / room / duel, intercept the click so a
+  // mis-tap on the logo doesn't whisk the user out mid-round. The
+  // LeaveGuardOverlay listens for the `ink:leave-guard` event we
+  // dispatch via requestNavigation().
+  const onClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!isImmersiveRoute(pathname)) return;
+    e.preventDefault();
+    requestNavigation(href);
+  };
+
   return (
-    <Link href={href} className="group flex items-center gap-2.5">
+    <Link href={href} onClick={onClick} className="group flex items-center gap-2.5">
       <span
         className="grid place-items-center w-9 h-9 rounded-2xl group-hover:rotate-[-4deg] transition-transform"
         style={{
