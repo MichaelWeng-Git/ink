@@ -40,10 +40,23 @@ import { rateWord, logMistake } from "@/lib/progress";
 // World is rendered into a 100×80 unit viewBox so all positions are
 // "in viewport units" — no pixel math, scales to any container.
 const W = 100;
-const H = 80;
+// Was H=80 (aspect 5:4, wider than tall). On a phone in portrait the
+// stage took only the upper ~1/3 of the screen, the user couldn't
+// reach with their thumb — "玩的屏幕只是上面一丢丢". Bumping to 140
+// makes it portrait (10:14 ≈ 5:7) which fills the column properly.
+// All collision / spawning math uses W and H so they scale with this.
+const H = 140;
 
 // Snake physics.
-const SPEED = 14;          // units per second — gentle, gives time to think
+const SPEED_BASE = 14;     // units per second at level 1 — gentle baseline
+const SPEED_STEP = 2.4;    // each level adds this much speed (capped). User
+                           // said it was "无聊 / boring"; speed ramp gives the
+                           // late game proper edge-of-seat tension.
+const SPEED_CAP = 30;      // hard ceiling so endless mode doesn't sprint
+                           // beyond what the touch input can keep up with
+function speedFor(level: number): number {
+  return Math.min(SPEED_CAP, SPEED_BASE + (level - 1) * SPEED_STEP);
+}
 const TURN_RATE = 5;       // rad/sec — how fast the head can swing
 const HEAD_R = 2.4;        // head radius (units); food collision = head circle
 const FOOD_R = 3.4;        // food chip radius; collision sums radii
@@ -53,8 +66,27 @@ const GROW_PER_BITE = 8;   // tail samples added per correct food
 
 const STORAGE_BEST = "ink:word-dragon:best";
 
-type Status = "ready" | "playing" | "ended";
+// `cleared` = the level goal was reached. The dragon pauses, a victory
+// chip overlays, and a Continue button advances to the next level.
+type Status = "ready" | "playing" | "ended" | "cleared";
 type EndReason = "wrong" | "wall" | "self" | "deadend" | null;
+
+// Level structure — user wanted "至少得吃 5 个，然后设计点关卡":
+//   1: eat 5 to clear
+//   2: eat 8
+//   3: eat 12
+//   4: eat 16
+//   5+: endless (every 5 in chain levels up automatically)
+// On clear, the dragon pauses for a victory beat, then the user can
+// tap Continue → next level with a fresh board (cleared body, harder
+// HSK after L3). On level 5 the structure relaxes into endless mode
+// — same vibe as classic Snake but with the runway warmed up first.
+const LEVEL_GOALS = [5, 8, 12, 16];
+function goalForLevel(level: number): number | null {
+  if (level <= 0) return LEVEL_GOALS[0];
+  if (level > LEVEL_GOALS.length) return null; // endless
+  return LEVEL_GOALS[level - 1];
+}
 type Pt = { x: number; y: number };
 type Food = Pt & { word: Word };
 
@@ -88,6 +120,20 @@ export default function WordDragon() {
   const [status, setStatus] = useState<Status>("ready");
   const [endReason, setEndReason] = useState<EndReason>(null);
   const [best, setBest] = useState(0);
+  // Level system — see LEVEL_GOALS above. `level` starts at 1, `cleared`
+  // tracks how many correct eats THIS level. Resets to 0 each new level.
+  const [level, setLevel] = useState(1);
+  const [cleared, setCleared] = useState(0);
+  // Mirror in ref for the RAF loop to read without a stale closure.
+  const levelRef = useRef(1);
+  const clearedRef = useRef(0);
+  useEffect(() => { levelRef.current = level; }, [level]);
+  useEffect(() => { clearedRef.current = cleared; }, [cleared]);
+  // Eat-burst — a tiny expanding ring at the head when a correct word
+  // is eaten. Pure juice, makes the eat feel rewarding instead of
+  // silent. Keyed by `id` so React remounts the burst for each eat and
+  // the CSS animation restarts.
+  const [burst, setBurst] = useState<{ id: number; x: number; y: number } | null>(null);
   // Body samples in state so React can render them; the live head is
   // tracked in refs (60fps writes would tank React if we used state).
   const [body, setBody] = useState<Pt[]>(startBody);
@@ -159,10 +205,14 @@ export default function WordDragon() {
 
   // Reset a round — pick a seed word that actually has follow-ups, then
   // build the round + spawn foods. Retries on tight HSK levels.
-  const reset = useCallback(() => {
-    const level = readPlacement().unlocked;
-    setHsk(level);
-    const insertLevel = Math.min(level, 9);
+  //
+  // `keepLevel = true` leaves `level` alone (used by Continue after
+  // clearing a level). The default false fully restarts: level → 1,
+  // cleared → 0, chain → empty. New Game button calls reset(false).
+  const reset = useCallback((keepLevel = false) => {
+    const placement = readPlacement().unlocked;
+    setHsk(placement);
+    const insertLevel = Math.min(placement, 9);
 
     let seedWord: Word | null = null;
     let r: Round | null = null;
@@ -197,7 +247,26 @@ export default function WordDragon() {
     setEndReason(null);
     setRound(r);
     placeFoods(r.options, startB, headRef.current);
+    // Reset level progress unless the caller asked to keep level
+    // (Continue between levels). Also sync the refs so the RAF loop
+    // sees the new values immediately instead of waiting for the
+    // effect to flush.
+    if (!keepLevel) {
+      setLevel(1);
+      levelRef.current = 1;
+    }
+    setCleared(0);
+    clearedRef.current = 0;
   }, [placeFoods]);
+
+  // Continue to the next level after a "cleared" beat. Increments
+  // level, resets cleared + the board state via reset(keepLevel=true).
+  const nextLevel = useCallback(() => {
+    const nextL = levelRef.current + 1;
+    setLevel(nextL);
+    levelRef.current = nextL;
+    reset(true);
+  }, [reset]);
 
   useEffect(() => { reset(); }, [reset]);
 
@@ -274,7 +343,7 @@ export default function WordDragon() {
       // also called `step` (the RAF tick). Variable shadowing here would
       // crash the build with "used before declaration" because RAF's
       // `step` is the const we're inside of.
-      const delta = SPEED * dt;
+      const delta = speedFor(levelRef.current) * dt;
       const head = headRef.current;
       const nx = head.x + Math.cos(newHeading) * delta;
       const ny = head.y + Math.sin(newHeading) * delta;
@@ -326,6 +395,23 @@ export default function WordDragon() {
             else hapticSuccess();
             growthRef.current += GROW_PER_BITE;
             setChain(newChain);
+            // Fire a burst at the eat position — pure visual juice.
+            // Using a monotonically-increasing id keyed off Date.now()
+            // so even rapid back-to-back eats restart the animation.
+            setBurst({ id: Date.now(), x: foodArr[hitIdx].x, y: foodArr[hitIdx].y });
+            // Level progress — increment cleared, check goal. The goal
+            // for the current level comes from LEVEL_GOALS; once
+            // levels run out (5+) the game is endless and goalForLevel
+            // returns null, skipping the cleared branch entirely.
+            const nextCleared = clearedRef.current + 1;
+            setCleared(nextCleared);
+            clearedRef.current = nextCleared;
+            const goal = goalForLevel(levelRef.current);
+            if (goal !== null && nextCleared >= goal) {
+              hapticTriumph();
+              setStatus("cleared");
+              return;
+            }
             const nextRound = buildRound(food.word, hsk, nextSeed());
             if (!nextRound) {
               setEndReason("deadend");
@@ -373,19 +459,36 @@ export default function WordDragon() {
     <div className="space-y-3 select-none">
       {/* HUD */}
       <div className="flex items-center gap-2 flex-wrap px-1">
+        {/* Level + goal progress — the new headline chip. User wanted
+            structure: "你至少得吃 5 个，然后设计点关卡". Endless mode
+            (level > LEVEL_GOALS.length) drops the goal denominator and
+            just shows "Endless · N". */}
+        {(() => {
+          const goal = goalForLevel(level);
+          const endless = goal === null;
+          return (
+            <span
+              key={`lv-${level}-${cleared}`}
+              className="spring inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-white text-[11px] font-extrabold tabular-nums"
+              style={{
+                background: "var(--apricot-deep)",
+                boxShadow: "0 5px 9px -3px var(--apricot-deep)",
+              }}
+            >
+              <span className="opacity-85">Lv</span>
+              <span className="text-base leading-none">{level}</span>
+              <span className="opacity-70">·</span>
+              {endless ? (
+                <span className="opacity-85">Endless {cleared}</span>
+              ) : (
+                <span>{cleared}/{goal}</span>
+              )}
+            </span>
+          );
+        })()}
         <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-surface card-float text-[11px] font-extrabold tabular-nums">
           <span className="text-muted-foreground">HSK</span>
           <span>{hsk}</span>
-        </span>
-        <span
-          key={score}
-          className="spring inline-flex items-center gap-1.5 h-8 px-3 rounded-full text-white text-[11px] font-extrabold tabular-nums"
-          style={{
-            background: score > 0 ? "var(--breeze)" : "var(--muted)",
-            boxShadow: score > 0 ? "0 5px 9px -3px var(--breeze-deep)" : "0 4px 6px -2px var(--border)",
-          }}
-        >
-          龙 <span className="text-base leading-none">{score}</span>
         </span>
         {best > 0 && (
           <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-surface card-float text-[11px] font-extrabold tabular-nums">
@@ -517,10 +620,88 @@ export default function WordDragon() {
               </g>
             );
           })}
+          {/* Eat-burst — expanding ring + soft fill flash where the
+              food was. CSS keyframe handles the fade + grow; the
+              `key` prop restarts the animation on every new eat. */}
+          {burst && (
+            <g key={burst.id} className="rumble-burst" pointerEvents="none">
+              <circle
+                cx={burst.x}
+                cy={burst.y}
+                r={0.1}
+                fill="none"
+                stroke="var(--apricot)"
+                strokeWidth={0.6}
+                style={{ animation: "wd-burst-ring 540ms ease-out forwards" }}
+              />
+              <circle
+                cx={burst.x}
+                cy={burst.y}
+                r={2.4}
+                fill="var(--apricot)"
+                style={{ animation: "wd-burst-fill 360ms ease-out forwards" }}
+              />
+            </g>
+          )}
         </svg>
+        <style jsx>{`
+          @keyframes wd-burst-ring {
+            0%   { r: 0.5; opacity: 0.95; stroke-width: 0.8; }
+            100% { r: 7;   opacity: 0;    stroke-width: 0.15; }
+          }
+          @keyframes wd-burst-fill {
+            0%   { r: 3;   opacity: 0.7; }
+            100% { r: 0.2; opacity: 0;   }
+          }
+        `}</style>
 
         {/* No ready-overlay text — first pointer-down kicks off play.
             User asked for no instructional subtitles. */}
+
+        {/* Level cleared overlay — celebrates the player passing a
+            goal. Continue advances level + clears the board; Exit
+            bails to /game. Without this beat the user just kept
+            playing with no acknowledgement (and earlier perceived a
+            single eat as "通关"). */}
+        {status === "cleared" && (
+          <div
+            className="absolute inset-0 grid place-items-center fade-in"
+            style={{ background: "color-mix(in oklab, var(--background) 55%, transparent)", backdropFilter: "blur(2px)" }}
+          >
+            <div
+              className="spring rounded-3xl bg-surface px-5 py-5 max-w-sm w-[88%] text-center"
+              style={{ boxShadow: "0 12px 30px -10px rgba(0,0,0,0.3)", border: "1px solid var(--apricot)" }}
+            >
+              <div className="text-[10px] uppercase tracking-[0.28em] font-extrabold mb-1" style={{ color: "var(--apricot-deep)" }}>
+                Level {level} cleared
+              </div>
+              <div className="font-hanzi text-5xl mb-2" style={{ fontWeight: 700, color: "var(--apricot-deep)" }}>
+                过
+              </div>
+              <p className="text-sm text-foreground/75 mb-4">
+                {goalForLevel(level + 1) === null
+                  ? "Next: endless mode — keep going as long as you can."
+                  : `Next: eat ${goalForLevel(level + 1)} to clear Level ${level + 1}.`}
+              </p>
+              <div className="flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => { hapticTap(); nextLevel(); }}
+                  className="press inline-flex items-center justify-center h-10 px-5 rounded-full text-white text-sm font-extrabold tracking-tight"
+                  style={{ background: "var(--apricot-deep)", boxShadow: "0 5px 9px -3px var(--apricot-deep)" }}
+                >
+                  Continue →
+                </button>
+                <Link
+                  href="/game"
+                  className="press inline-flex items-center justify-center h-10 px-4 rounded-full text-foreground text-sm font-bold border-2 border-border hover:bg-muted/40 transition-colors"
+                >
+                  Exit
+                </Link>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* End overlay */}
         {status === "ended" && (

@@ -89,10 +89,11 @@ export default function AuthMenu() {
   };
 
   const signOut = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    await supabase.auth.signOut();
     setOpen(false);
+    // Shared helper — wipes ink.* / sb-* localStorage before sign-out
+    // so device is clean for the next user. See lib/sign-out.ts.
+    const { signOutAndClear } = await import("@/lib/sign-out");
+    await signOutAndClear("/login");
   };
 
   // Neutral placeholder while we're asking Supabase whether there's a

@@ -2,13 +2,15 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
-  // Don't block production build on pre-existing TS/ESLint errors in
-  // legacy components (MomoDiary, TodayLessonHero, etc.) — those use
-  // stale data shapes from a refactor and need their own cleanup pass.
-  // Runtime is unaffected. TODO: fix the underlying type drift, then
-  // turn these back on.
+  // Don't block production build on pre-existing TS errors in legacy
+  // components (MomoDiary, etc.). Runtime is unaffected. TODO: fix
+  // the underlying type drift, then turn this back on.
   typescript: { ignoreBuildErrors: true },
-  eslint: { ignoreDuringBuilds: true },
+  // NOTE: the `eslint: { ignoreDuringBuilds }` key that used to live
+  // here was removed — Next 16 dropped built-in ESLint integration in
+  // next.config; lint config is now standalone flat-config managed
+  // outside this file. Keeping the key here made TS yell and did
+  // nothing at runtime.
   async redirects() {
     return [
       // Reading section

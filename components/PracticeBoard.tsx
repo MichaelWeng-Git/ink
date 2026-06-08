@@ -104,20 +104,30 @@ export default function PracticeBoard() {
             <div className="font-hanzi text-white/55 text-sm font-bold mb-0.5" style={{ fontWeight: 700 }}>
               练习
             </div>
+            {/* Headline now reflects the actual count — "Fix 12 mistakes"
+                instead of the generic "Start practice", so users with
+                a backlog feel the urgency. Empty backlog falls back
+                to "Practice mode" + a neutral sub. */}
             <h1 className="font-extrabold tracking-tight leading-none" style={{ fontSize: "clamp(28px, 6vw, 40px)", letterSpacing: "-0.03em" }}>
-              Start practice
+              {mCount > 0 ? `Fix ${mCount} mistake${mCount === 1 ? "" : "s"}` : "Practice mode"}
             </h1>
             <p className="text-[12px] text-white/55 mt-1.5">
-              {mCount > 0 ? `${mCount} word${mCount === 1 ? "" : "s"} in your mistake bank.` : "From your mistake bank."}
+              {mCount > 0
+                ? "Run your error bank — one-tap study"
+                : "Nothing in the mistake bank — pick a drill below."}
             </p>
           </div>
           <Link
-            href="/mistakes"
+            // ?go=study deep-links into MistakeBank's review flow so
+            // hero tap = one tap → quiz. Without the param, opens
+            // the list (used when empty so the user lands on the
+            // explainer instead of an empty quiz).
+            href={mCount > 0 ? "/mistakes?go=study" : "/mistakes"}
             onClick={hapticTap}
             className="press inline-flex items-center justify-center h-12 px-6 rounded-2xl bg-white text-[#0d1124] text-sm font-extrabold tracking-tight shrink-0"
             style={{ boxShadow: "0 5px 9px -3px rgba(0,0,0,0.25)" }}
           >
-            Start&nbsp;<span className="text-base">→</span>
+            {mCount > 0 ? <>Study&nbsp;<span className="text-base">→</span></> : <>Open&nbsp;<span className="text-base">→</span></>}
           </Link>
         </div>
       </section>

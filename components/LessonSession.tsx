@@ -9,6 +9,7 @@ import type { Lesson, Word } from "@/lib/curriculum";
 import { buildLessonSession, type Exercise } from "@/lib/lesson-session";
 import { rateWord, setLessonProgress, setQuizResult, logMistake, lessonMastery } from "@/lib/progress";
 import { recordActivity } from "@/lib/streak";
+import { creditLessonCompletion, type LessonRewardResult } from "@/lib/wallet";
 import { speak } from "@/lib/speak";
 import { splitPinyin, toneColor } from "@/lib/pinyin";
 import TapHanzi from "@/components/TapHanzi";
@@ -115,6 +116,12 @@ export default function LessonSession({
   const [kbReady, setKbReady] = useState(false);
   const startedAt = useRef(Date.now());
   const persisted = useRef(false);
+  // Lesson-completion coin reward. Captured the first time the
+  // persist effect fires after phase flips to "done" so the DoneView
+  // can show the exact earned amount + first-time bonus copy. Stored
+  // in state (not a ref) because DoneView needs to react when the
+  // value lands.
+  const [reward, setReward] = useState<LessonRewardResult | null>(null);
 
   // 300ms grace period — avoid stray keys triggering answers on fresh navigation
   useEffect(() => {
@@ -135,6 +142,17 @@ export default function LessonSession({
     // Light up the streak — finishing a lesson counts as today's
     // study activity. Multiple lessons same day = same streak day.
     recordActivity();
+    // Award lesson-completion coins. Idempotent inside the wallet
+    // module: first clear earns 10-20 (accuracy-scaled), replays
+    // earn 2 once per day per lesson. Result lives in component
+    // state so DoneView can display the breakdown.
+    setReward(
+      creditLessonCompletion(
+        `${grade}/${lesson.id}`,
+        correctCount,
+        exercises.length,
+      ),
+    );
   }, [phase, grade, lesson.id, lesson.words, exercises.length, correctCount]);
 
   const ex = exercises[i];
@@ -254,6 +272,7 @@ export default function LessonSession({
         total={exercises.length}
         elapsedSec={elapsedSec}
         nextHref={nextHref}
+        reward={reward}
       />
     );
   }
@@ -974,6 +993,7 @@ function DoneView({
   total,
   elapsedSec,
   nextHref,
+  reward,
 }: {
   grade: number;
   lesson: Lesson;
@@ -981,6 +1001,7 @@ function DoneView({
   total: number;
   elapsedSec: number;
   nextHref?: string;
+  reward: LessonRewardResult | null;
 }) {
   const pct = Math.round((correct / total) * 100);
   // Count the score % up from 0 — a small "juice" detail that makes the
@@ -1043,6 +1064,16 @@ function DoneView({
         queue. They&apos;ll come back tomorrow, then a few days later.
       </p>
 
+      {/* Coin reward chip — added per user "when you finish a lesson at
+          the ending page add how much coin you earn". Sits above the
+          Score/Time stats so it's the first prize the eye lands on
+          after the big 成 hanzi. Shows the actual credited amount
+          with a quick count-up; first-clear earners get a small
+          "first clear bonus!" sub-line. When the reward is 0
+          (replayed twice in one day → daily cap hit), the chip is
+          hidden entirely rather than showing a confusing zero. */}
+      <CoinRewardBurst reward={reward} />
+
       <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto mb-7">
         <Stat label="Score" value={`${shownPct}%`} sub={`${correct}/${total}`} />
         <Stat label="Time" value={`${elapsedSec}s`} sub="" />
@@ -1093,6 +1124,77 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
         {value}
       </div>
       {sub && <div className="text-[10px] text-muted-foreground mt-1">{sub}</div>}
+    </div>
+  );
+}
+
+/**
+ * Coin-reward chip on the done screen — the "+15 金 · first clear!"
+ * confetti-adjacent prize. Count-up animation on the number so it
+ * feels earned. Stays clear of:
+ *
+ *   • `reward === null` — happens for a single frame between phase
+ *     flipping to "done" and the persist effect running. Render
+ *     nothing rather than a flickering zero.
+ *   • `reward.earned === 0` — happens when the user replays the same
+ *     lesson twice in one day (daily cap). Hide the chip; no point
+ *     telling them they got nothing.
+ */
+function CoinRewardBurst({ reward }: { reward: LessonRewardResult | null }) {
+  const earned = reward?.earned ?? 0;
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (earned <= 0) return;
+    let raf = 0;
+    const start = performance.now();
+    const dur = 700;
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setShown(Math.round(eased * earned));
+      if (t < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [earned]);
+
+  if (!reward || reward.earned <= 0) return null;
+  return (
+    <div className="flex justify-center mb-6">
+      <div
+        className="spring inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 py-1.5"
+        style={{
+          background: "var(--cinnabar-soft)",
+          border: "1px solid color-mix(in srgb, var(--cinnabar) 30%, transparent)",
+          boxShadow: "0 6px 14px -6px rgba(192,57,43,0.35)",
+        }}
+        aria-live="polite"
+      >
+        <span
+          aria-hidden
+          className="grid place-items-center rounded-full font-hanzi"
+          style={{
+            width: 28, height: 28,
+            background: "var(--cinnabar)", color: "#fff",
+            fontSize: 14, fontWeight: 700, lineHeight: 1,
+          }}
+        >
+          金
+        </span>
+        <span className="flex items-baseline gap-1.5">
+          <span className="text-xl font-extrabold tabular-nums text-cinnabar-deep leading-none">
+            +{shown}
+          </span>
+          <span className="text-[11px] uppercase tracking-[0.18em] font-extrabold text-cinnabar-deep/85">
+            coins
+          </span>
+        </span>
+        {reward.firstTime && (
+          <span className="ml-1 text-[10px] uppercase tracking-[0.18em] font-extrabold px-2 py-0.5 rounded-full bg-cinnabar text-white">
+            First clear!
+          </span>
+        )}
+      </div>
     </div>
   );
 }

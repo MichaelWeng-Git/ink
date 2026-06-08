@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useStreak } from "@/lib/streak";
+import { useStreakState } from "@/lib/streak";
 
 /**
  * Streak chip — small pill in the top bar with a hand-drawn flame +
@@ -39,18 +39,32 @@ function useCountUp(target: number, durationMs = 600): number {
 }
 
 export default function StreakChip() {
-  const streak = useStreak();
-  const display = useCountUp(streak);
-  const lit = streak > 0;
+  const { count, litToday, broken } = useStreakState();
+  const display = useCountUp(count);
+  // Three visual states (per user spec):
+  //   1. Today's already checked in → COLOURED chip, full count.
+  //   2. Chain alive but today not yet checked in → GREY chip, still
+  //      shows yesterday's count so the user knows what they're about
+  //      to extend (vs. dropping to 0 and looking like the streak died).
+  //   3. Truly broken (last logged 2+ days ago) → GREY chip, 0.
+  const lit = litToday && !broken;
 
   return (
     <span
       role="status"
-      aria-label={`${streak}-day streak`}
+      aria-label={
+        broken
+          ? "No streak yet"
+          : litToday
+            ? `${count}-day streak, today secured`
+            : `${count}-day streak, today not yet — finish a lesson to keep it`
+      }
       title={
-        lit
-          ? `${streak}-day streak — keep it going`
-          : "Start a streak — finish any lesson today"
+        broken
+          ? "Start a streak — finish any lesson today"
+          : litToday
+            ? `${count}-day streak — keep it going`
+            : `${count}-day streak — finish a lesson today to extend it`
       }
       className="inline-flex items-center gap-1 h-9 px-2.5 rounded-full transition-colors"
       style={{

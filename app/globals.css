@@ -260,6 +260,44 @@ html.dark {
   background-color: #1d1f2e;
 }
 
+/* Game / fullscreen-flow body lockdown. Pages set
+   `data-game-page="true"` on their <main> wrapper (or any ancestor),
+   and these rules:
+     • kill pull-to-refresh — user thought their downward swipe was
+       game input and the page would reload instead
+     • disable iOS Safari's long-press "Copy / Share" callout on
+       hanzi tiles ("长按链接弹复制/分享菜单 打断玩法")
+     • disable text selection — drag-to-select highlights tiles in
+       Ink Rumble / Word Dragon mid-play
+   Stays scoped to game pages so regular reading pages keep selection
+   and pull-to-refresh. */
+[data-game-page="true"] {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+[data-game-page="true"] input,
+[data-game-page="true"] textarea,
+[data-game-page="true"] [contenteditable="true"] {
+  /* Restore selection inside form fields — sign-out modals, chat
+     inputs, etc. still need normal text behaviour. */
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Route-change fade. AppShell sets key={pathname} on <main> so the
+   element remounts on every navigation, restarting this animation.
+   140ms is short enough not to feel slow but long enough that the
+   eye reads continuity instead of a hard cut between routes. */
+@keyframes route-fade-in {
+  from { opacity: 0; transform: translateY(2px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.route-fade {
+  animation: route-fade-in 140ms ease-out both;
+}
+
 :root {
   --font-hanzi-active: var(--font-hanzi-serif);
 }
@@ -842,3 +880,9 @@ html.dark .card-float-lg {
   margin: 0 4px;
   vertical-align: middle;
 }
+
+/* Hide scrollbar but keep horizontal scroll behavior — used in
+   Ink Rumble's powerup row so the bar can quietly scroll on
+   narrow phones without an ugly scrollbar ledge. */
+.no-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

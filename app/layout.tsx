@@ -15,6 +15,8 @@ import BottomTabBar from "@/components/BottomTabBar";
 import CommandPalette from "@/components/CommandPalette";
 import MomoFloatingButton from "@/components/MomoFloatingButton";
 import CelebrationOverlay from "@/components/CelebrationOverlay";
+import CoinEarnToast from "@/components/CoinEarnToast";
+import MobilePromptGuards from "@/components/MobilePromptGuards";
 import TopRightControls from "@/components/TopRightControls";
 import AppShell from "@/components/AppShell";
 import SyncBoot from "@/components/SyncBoot";
@@ -165,6 +167,12 @@ export default function RootLayout({
         <Onboarding />
         <CommandPalette />
         <CelebrationOverlay />
+        {/* Global "+N 金" toast — fires on any wallet.creditCoins()
+            call. Coalesces rapid bursts. Headless until coins arrive. */}
+        <CoinEarnToast />
+        {/* Landscape curtain + iPhone Safari "add to home" hint.
+            Both headless until conditions trigger. */}
+        <MobilePromptGuards />
 
         {/* AppShell renders the mobile header + the main wrapper. Marketing
             pages (/, /login, /privacy, /terms) get a clean shell with no

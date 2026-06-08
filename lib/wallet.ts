@@ -71,11 +71,25 @@ export function getCoins(): number {
   return readCoins();
 }
 
-/** Add coins. Returns the new balance. */
+/** Add coins. Returns the new balance.
+ *
+ *  Also fires `ink:wallet-earn` (in addition to the regular
+ *  `ink:wallet`) so a global toast subscriber can pop "+N 金" when
+ *  coins arrive from any source — streak, game tap, Rumble, lesson
+ *  completion. Without this, lots of earning happened silently and
+ *  the user only saw their balance change after they navigated to a
+ *  page that read it. */
 export function creditCoins(amount: number): number {
   if (amount <= 0) return readCoins();
   const next = readCoins() + Math.floor(amount);
   writeCoins(next);
+  if (typeof window !== "undefined") {
+    try {
+      window.dispatchEvent(
+        new CustomEvent("ink:wallet-earn", { detail: { amount: Math.floor(amount), balance: next } }),
+      );
+    } catch {}
+  }
   return next;
 }
 
@@ -93,6 +107,84 @@ export function creditCoinsCapped(
   if (allow <= 0) return readCoins();
   writeCaps({ ...caps, [source]: used + allow });
   return creditCoins(allow);
+}
+
+/**
+ * Lesson-completion reward.
+ *
+ * Pays out a base + accuracy bonus the FIRST time a lesson is
+ * finished, then a smaller "review" reward on every subsequent
+ * replay. The whole thing is idempotent per lesson + day: replaying
+ * the same lesson twice in one day doesn't double up the review
+ * reward (otherwise lessons become a grinding farm).
+ *
+ *   - First clear: base 10 + floor(accuracy*10) → 10-20 coins.
+ *   - Replay:      flat 2 coins (capped at once per lesson per day).
+ *
+ * Returns the breakdown so the caller can show "+15 coins · first
+ * time bonus!" on the done screen.
+ */
+const LESSONS_KEY = "ink.wallet.lessons.v1";
+type LessonRecord = { firstDone: string[]; lastReplay: Record<string, string> };
+
+function readLessons(): LessonRecord {
+  if (typeof window === "undefined") return { firstDone: [], lastReplay: {} };
+  try {
+    const raw = window.localStorage.getItem(LESSONS_KEY);
+    if (!raw) return { firstDone: [], lastReplay: {} };
+    const parsed = JSON.parse(raw) as Partial<LessonRecord>;
+    return {
+      firstDone: Array.isArray(parsed.firstDone) ? parsed.firstDone : [],
+      lastReplay: parsed.lastReplay && typeof parsed.lastReplay === "object" ? parsed.lastReplay : {},
+    };
+  } catch {
+    return { firstDone: [], lastReplay: {} };
+  }
+}
+
+function writeLessons(r: LessonRecord): void {
+  if (typeof window === "undefined") return;
+  try { window.localStorage.setItem(LESSONS_KEY, JSON.stringify(r)); } catch {}
+}
+
+export type LessonRewardResult = {
+  /** Total coins credited this call. 0 if already paid today. */
+  earned: number;
+  /** Of `earned`, how many came from the first-clear bonus. */
+  bonus: number;
+  /** True if this is the first time this lesson was completed. */
+  firstTime: boolean;
+  /** Wallet balance after the credit. */
+  balance: number;
+};
+
+export function creditLessonCompletion(
+  lessonKey: string,
+  correct: number,
+  total: number,
+): LessonRewardResult {
+  const rec = readLessons();
+  const accuracy = total > 0 ? Math.max(0, Math.min(1, correct / total)) : 0;
+  const firstTime = !rec.firstDone.includes(lessonKey);
+  const today = todayStr();
+
+  let earned = 0;
+  let bonus = 0;
+  if (firstTime) {
+    bonus = 10 + Math.floor(accuracy * 10); // 10..20
+    earned = bonus;
+    rec.firstDone.push(lessonKey);
+    rec.lastReplay[lessonKey] = today;
+  } else if (rec.lastReplay[lessonKey] !== today) {
+    earned = 2;
+    rec.lastReplay[lessonKey] = today;
+  }
+
+  if (earned > 0) {
+    writeLessons(rec);
+    creditCoins(earned);
+  }
+  return { earned, bonus, firstTime, balance: readCoins() };
 }
 
 /** Spend coins atomically. Returns true on success, false if broke. */

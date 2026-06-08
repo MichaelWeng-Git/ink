@@ -21,7 +21,7 @@ export default function TodayLessonHero() {
   const mastery = next
     ? lessonMastery(next.lesson.words, `${next.grade.number}/${next.lesson.id}`)
     : null;
-  const pct = mastery ? Math.round((mastery.known / mastery.total) * 100) : 0;
+  const pct = mastery ? Math.round((mastery.good / mastery.total) * 100) : 0;
 
   const subline =
     meta.total === 0 && due === 0
@@ -81,9 +81,13 @@ export default function TodayLessonHero() {
           {next && (
             <div className="text-white/80 text-xs sm:text-sm font-semibold tracking-wide mb-1">
               {next.grade.title} · {next.lesson.title}
-              {next.lesson.chineseTitle ? (
+              {/* Calligraphy tag is the GRADE's Chinese title (e.g. "一年级"),
+                  not the lesson's — Lesson type has no chineseTitle. Pre-fix
+                  the code read next.lesson.chineseTitle which was always
+                  undefined, leaving an empty span at runtime. */}
+              {next.grade.chineseTitle ? (
                 <span className="font-hanzi ml-1.5 text-white/65">
-                  {next.lesson.chineseTitle}
+                  {next.grade.chineseTitle}
                 </span>
               ) : null}
             </div>
@@ -103,7 +107,7 @@ export default function TodayLessonHero() {
               <div className="flex items-center justify-between text-[9px] uppercase tracking-[0.18em] text-white/55 mb-1">
                 <span>This lesson</span>
                 <span className="tabular-nums">
-                  {mastery.known} / {mastery.total}
+                  {mastery.good} / {mastery.total}
                 </span>
               </div>
               <div className="h-1 rounded-full bg-white/15 overflow-hidden">

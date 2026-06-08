@@ -6,6 +6,8 @@
 // The HQ choice is per-device (localStorage). Settings page exposes the toggle.
 
 const HQ_KEY = "ink.tts.hq";
+const MUTE_KEY = "ink.tts.muted.v1";
+const MUTE_EVT = "ink:tts-muted";
 
 // in-memory URL cache for the session
 const urlCache = new Map<string, string>();
@@ -28,6 +30,36 @@ export function setHqEnabled(on: boolean) {
   try {
     window.localStorage.setItem(HQ_KEY, on ? "1" : "0");
   } catch {}
+}
+
+// ─── Global mute ─────────────────────────────────────────────────
+// User on a bus / in a meeting can flip this without losing the chat
+// log. speak() / speakAndWait() check it before each playback —
+// muting mid-utterance also stops the current audio. Persists in
+// localStorage; emits `ink:tts-muted` so UI chips can re-render.
+
+export function isTtsMuted(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(MUTE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setTtsMuted(muted: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (muted) window.localStorage.setItem(MUTE_KEY, "1");
+    else window.localStorage.removeItem(MUTE_KEY);
+    window.dispatchEvent(new Event(MUTE_EVT));
+  } catch {}
+  if (muted) {
+    // Kill any audio that's currently playing so muting feels
+    // INSTANT, not "ok but let it finish this sentence first".
+    try { pendingAudio?.pause(); } catch {}
+    try { window.speechSynthesis?.cancel?.(); } catch {}
+  }
 }
 
 function browserSpeak(text: string) {
@@ -86,6 +118,9 @@ async function hqSpeak(text: string): Promise<boolean> {
 export function speak(text: string) {
   const t = text.trim();
   if (!t) return;
+  // Honour global mute. The chat / lesson UI still shows the text;
+  // only the audio is suppressed.
+  if (isTtsMuted()) return;
 
   if (!isHqEnabled()) {
     browserSpeak(t);
@@ -112,6 +147,13 @@ export async function speakAndWait(
 ): Promise<void> {
   const t = text.trim();
   if (!t) return;
+  // Muted → silently resolve. Callers (e.g. Mò Mò Live) treat
+  // playback completion as "ok, my turn to listen again" and the
+  // muted user still expects that loop to continue.
+  if (isTtsMuted()) {
+    opts?.onStart?.();
+    return;
+  }
 
   if (isHqEnabled()) {
     const url = await hqGetUrl(t);

@@ -33,7 +33,7 @@ export default function TodayLessonRow() {
   const mastery = next
     ? lessonMastery(next.lesson.words, `${next.grade.number}/${next.lesson.id}`)
     : null;
-  const pct = mastery ? Math.round((mastery.known / mastery.total) * 100) : 0;
+  const pct = mastery ? Math.round((mastery.good / mastery.total) * 100) : 0;
 
   const noTask = meta.total === 0 && due === 0;
   const cta = noTask ? "Open" : "Start";

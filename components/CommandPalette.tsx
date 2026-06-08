@@ -23,34 +23,48 @@ type Action = {
 function buildActions(): Action[] {
   const actions: Action[] = [];
 
-  // Pages — keep this list in sync with the actual app/ routes. Earlier
-  // entries pointed at /review, /pinyin, /chat etc. which no longer exist
-  // after the IA shake-up; those have been remapped to current homes.
+  // Pre-launch hygiene pass (task #51 — Hide half-baked features):
+  // every entry here has been hand-verified to (a) work end-to-end,
+  // (b) have real content, (c) not duplicate a redirect. The
+  // following were REMOVED — keep them out unless you actually
+  // promote the underlying feature:
+  //
+  //   • /scenarios, /stories, /decks   — next.config redirects;
+  //     showing them in Cmd+K shipped two entries to the same place.
+  //   • /momo/diary                    — UI still rough, no
+  //     persistence; user reads "broken".
+  //   • /write, /write/diary           — handwriting judge isn't
+  //     polished. Keep until the camera-OCR loop is solid.
+  //   • /profile/words                 — Hanzi-dex tile was deleted
+  //     from /profile per user ("没什么用"); surfacing it in search
+  //     was a dead-end.
+  //   • /profile/leaderboard           — handwriting leaderboard
+  //     has no submitted content yet; empty page reads as broken.
+  //
+  // ADDED — surfaces the modern game tiles + Lens that the previous
+  // list missed (Brain Teaser, Chinese Memes, Ink Rumble, Vault).
   const pages: { href: string; label: string; hanzi: string }[] = [
     { href: "/today", label: "Today", hanzi: "今" },
     { href: "/practice", label: "Practice", hanzi: "练" },
     { href: "/game", label: "Game", hanzi: "戏" },
     { href: "/momo", label: "Mò Mò chat", hanzi: "墨" },
-    { href: "/momo/diary", label: "Mò Mò's diary", hanzi: "信" },
     { href: "/duel", label: "Ranked duel", hanzi: "赛" },
     { href: "/challenge", label: "Daily challenge", hanzi: "挑" },
     { href: "/practice/review", label: "Review queue", hanzi: "忆" },
+    { href: "/practice/pinyin", label: "Pinyin training", hanzi: "音" },
     { href: "/game/word-dragon", label: "Word Dragon", hanzi: "龙" },
     { href: "/game/tone-sleuth", label: "Tone Sleuth", hanzi: "侦" },
     { href: "/game/idiom-fill", label: "Idiom fill", hanzi: "语" },
-    { href: "/practice/pinyin", label: "Pinyin training", hanzi: "音" },
+    { href: "/game/brain-teaser", label: "Brain Teaser", hanzi: "脑" },
+    { href: "/game/chinese-memes", label: "Chinese Memes", hanzi: "梗" },
+    { href: "/ink-rumble", label: "Ink Rumble", hanzi: "斗" },
+    { href: "/lens", label: "Lens · camera translate", hanzi: "镜" },
     { href: "/work", label: "Tea-shop scenario", hanzi: "铺" },
-    { href: "/scenarios", label: "Scenarios", hanzi: "话" },
     { href: "/read", label: "Reading", hanzi: "读" },
-    { href: "/stories", label: "Stories", hanzi: "事" },
     { href: "/news", label: "News", hanzi: "闻" },
-    { href: "/decks", label: "HSK decks", hanzi: "级" },
-    { href: "/write", label: "Handwriting", hanzi: "写" },
-    { href: "/write/diary", label: "Diary", hanzi: "日" },
     { href: "/profile", label: "Profile", hanzi: "我" },
-    { href: "/profile/words", label: "Hanzi-dex (your words)", hanzi: "字" },
     { href: "/profile/medals", label: "Medals & tier", hanzi: "章" },
-    { href: "/profile/leaderboard", label: "Handwriting leaderboard", hanzi: "榜" },
+    { href: "/profile/vault", label: "Vault · coins & outfits", hanzi: "金" },
     { href: "/mistakes", label: "Mistake bank", hanzi: "错" },
     { href: "/settings", label: "Settings", hanzi: "设" },
     { href: "/about", label: "About Ink", hanzi: "关" },

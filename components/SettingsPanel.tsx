@@ -56,6 +56,11 @@ export default function SettingsPanel() {
         lessons: parsed.lessons ?? {},
         quizzes: parsed.quizzes ?? {},
         activity: parsed.activity ?? {},
+        // `mistakes` was added to the Progress schema later but the
+        // import path here never picked it up — TS surfaced the gap.
+        // Falling back to {} keeps the import safe for legacy export
+        // files that pre-date the field.
+        mistakes: parsed.mistakes ?? {},
         last: parsed.last,
       });
       const wordCount = Object.keys(parsed.words ?? {}).length;

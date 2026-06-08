@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import BackButton from "@/components/ui/BackButton";
 import { useCoins, spendCoins } from "@/lib/wallet";
+import { getFreezeCount, grantFreeze } from "@/lib/streak";
 import {
   useInventory,
   addOwned,
@@ -185,6 +186,13 @@ export default function Vault() {
               : `Open · ${PACK_PRICE} 金`}
         </button>
       </section>
+
+      {/* ── Streak freeze ───────────────────────────────────────── */}
+      {/* Duolingo-style insurance — pay 50 金 for a freeze card, auto-
+          applied the next time you miss a day. Held in a separate
+          store from outfits because they have different mechanics
+          (consumed on use vs. permanent). Cap of 3 owned at once. */}
+      <StreakFreezeShop />
 
       {/* ── Collection ──────────────────────────────────────────── */}
       <section>
@@ -421,5 +429,130 @@ function RevealOverlay({
         </button>
       </div>
     </div>
+  );
+}
+
+// ── Streak Freeze shop ────────────────────────────────────────────
+
+const FREEZE_PRICE = 50;
+const FREEZE_MAX = 3;
+
+function StreakFreezeShop() {
+  const coins = useCoins();
+  const [owned, setOwned] = useState<number>(0);
+  const [buying, setBuying] = useState(false);
+
+  useEffect(() => {
+    setOwned(getFreezeCount());
+    const refresh = () => setOwned(getFreezeCount());
+    window.addEventListener("ink:streak", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("ink:streak", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  const buy = () => {
+    if (buying) return;
+    if (owned >= FREEZE_MAX) {
+      hapticError();
+      return;
+    }
+    if (coins < FREEZE_PRICE) {
+      hapticError();
+      return;
+    }
+    setBuying(true);
+    if (!spendCoins(FREEZE_PRICE)) {
+      hapticError();
+      setBuying(false);
+      return;
+    }
+    grantFreeze(1);
+    hapticTriumph();
+    setOwned(getFreezeCount());
+    setTimeout(() => setBuying(false), 300);
+  };
+
+  const atMax = owned >= FREEZE_MAX;
+  const tooBroke = coins < FREEZE_PRICE;
+
+  return (
+    <section className="mb-7">
+      <div
+        className="rounded-3xl p-5 text-white relative overflow-hidden"
+        style={{
+          background:
+            "radial-gradient(120% 90% at 80% 0%, color-mix(in oklab, #6fb4f0 60%, white) 0%, #4aa3df 55%, #2c7bb4 100%)",
+          boxShadow: "0 10px 28px -10px rgba(44, 123, 180, 0.45)",
+        }}
+      >
+        {/* Watermark snowflake */}
+        <span
+          aria-hidden
+          className="absolute pointer-events-none select-none"
+          style={{
+            fontFamily: "var(--font-hanzi-script), 'Ma Shan Zheng', serif",
+            fontSize: 180,
+            color: "rgba(255,255,255,0.08)",
+            right: "-6%",
+            top: "-30%",
+            lineHeight: 1,
+          }}
+        >
+          冻
+        </span>
+        <div className="relative flex items-start gap-4">
+          <div
+            aria-hidden
+            className="grid place-items-center shrink-0 rounded-2xl"
+            style={{
+              width: 52,
+              height: 52,
+              background: "rgba(255,255,255,0.18)",
+              border: "1.5px solid rgba(255,255,255,0.35)",
+              fontSize: 26,
+            }}
+          >
+            ❄
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[10px] uppercase tracking-[0.22em] font-extrabold opacity-80 mb-0.5">
+              Streak freeze · 冻结卡
+            </div>
+            <div className="text-base font-extrabold tracking-tight mb-1">
+              Skip a day, keep your streak.
+            </div>
+            <p className="text-[11px] opacity-75 leading-snug mb-3">
+              Auto-applied the next day you miss. Owned: {owned} / {FREEZE_MAX}.
+            </p>
+            <button
+              type="button"
+              disabled={buying || atMax || tooBroke}
+              onClick={buy}
+              className="press inline-flex items-center justify-center h-10 px-5 rounded-full text-[#0d1124] text-sm font-extrabold tracking-tight"
+              style={{
+                background:
+                  atMax || tooBroke ? "rgba(255,255,255,0.22)" : "white",
+                color:
+                  atMax || tooBroke
+                    ? "rgba(255,255,255,0.55)"
+                    : "var(--breeze-deep)",
+                boxShadow:
+                  atMax || tooBroke ? "none" : "0 4px 0 rgba(0,0,0,0.25)",
+                cursor: atMax || tooBroke ? "not-allowed" : "pointer",
+              }}
+            >
+              {atMax
+                ? "Inventory full"
+                : tooBroke
+                  ? `Need ${FREEZE_PRICE - coins} more 金`
+                  : `Buy · ${FREEZE_PRICE} 金`}
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

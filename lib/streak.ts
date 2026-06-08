@@ -22,10 +22,21 @@ import { useEffect, useState } from "react";
 
 const KEY = "ink.streak.v1";
 const EVT = "ink:streak";
+const FREEZE_KEY = "ink.streak.freezes.v1";
 
 type Stored = {
   /** YYYY-MM-DD strings, sorted ascending, ONLY recent dates kept. */
   days: string[];
+};
+
+type FreezeStore = {
+  /** How many unused freeze cards the user owns. Each consumes 1
+   *  freeze and patches one missed day so the chain doesn't break. */
+  count: number;
+  /** YYYY-MM-DD strings of days that were auto-protected by an
+   *  applied freeze. We treat these as if the user logged activity
+   *  when computing the streak. */
+  protected: string[];
 };
 
 function todayStr(): string {
@@ -64,6 +75,94 @@ function write(s: Stored) {
   } catch {}
 }
 
+// ─── Freeze cards ─────────────────────────────────────────────────
+// Duolingo-style "streak freeze": users can buy these from the Vault
+// (50 coins each) and the next time they miss a day, one is consumed
+// automatically and the chain stays alive. The protected date is
+// recorded so subsequent `getStreakState()` calls treat it as logged.
+
+function readFreezes(): FreezeStore {
+  if (typeof window === "undefined") return { count: 0, protected: [] };
+  try {
+    const raw = window.localStorage.getItem(FREEZE_KEY);
+    if (!raw) return { count: 0, protected: [] };
+    const parsed = JSON.parse(raw) as Partial<FreezeStore>;
+    return {
+      count: Math.max(0, Math.floor(parsed.count ?? 0)),
+      protected: Array.isArray(parsed.protected) ? parsed.protected : [],
+    };
+  } catch {
+    return { count: 0, protected: [] };
+  }
+}
+
+function writeFreezes(f: FreezeStore): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(FREEZE_KEY, JSON.stringify(f));
+    window.dispatchEvent(new Event(EVT));
+  } catch {}
+}
+
+export function getFreezeCount(): number {
+  return readFreezes().count;
+}
+
+/** Add freezes to inventory — called by Vault purchase. Returns new
+ *  total. Capped at 3 so the user can't stockpile and never actually
+ *  practise; "streak insurance" not "permanent free pass". */
+export function grantFreeze(n: number = 1): number {
+  const f = readFreezes();
+  f.count = Math.min(3, f.count + Math.max(0, Math.floor(n)));
+  writeFreezes(f);
+  return f.count;
+}
+
+/** Apply freezes lazily — called inside getStreakState() before
+ *  computing. Walks back day by day; for each missed day that breaks
+ *  the chain, consumes a freeze if available + marks the day as
+ *  protected. Returns the protected dates so they count toward the
+ *  chain in the caller. */
+function applyPendingFreezes(loggedDays: Set<string>): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  const f = readFreezes();
+  const today = todayStr();
+  const protectedSet = new Set(f.protected);
+  // If yesterday is logged OR today is logged OR yesterday is already
+  // protected, no break to repair yet.
+  let cursor = dateAddDays(today, -1);
+  let needRepairs = 0;
+  // Look back up to 7 days for unrepaired gaps.
+  for (let i = 0; i < 7; i++) {
+    if (loggedDays.has(cursor) || protectedSet.has(cursor)) break;
+    needRepairs++;
+    cursor = dateAddDays(cursor, -1);
+  }
+  if (needRepairs === 0 || f.count === 0) {
+    return protectedSet;
+  }
+  // Consume freezes from newest gap backward (so the protection
+  // patch keeps the chain reaching today). Each freeze covers one day.
+  const applied: string[] = [];
+  let day = dateAddDays(today, -1);
+  let remaining = Math.min(needRepairs, f.count);
+  while (remaining > 0) {
+    if (!loggedDays.has(day) && !protectedSet.has(day)) {
+      applied.push(day);
+      protectedSet.add(day);
+      remaining--;
+    }
+    day = dateAddDays(day, -1);
+  }
+  if (applied.length > 0) {
+    writeFreezes({
+      count: f.count - applied.length,
+      protected: [...f.protected, ...applied].slice(-60),
+    });
+  }
+  return protectedSet;
+}
+
 /** Sync layer hooks — read the raw streak record, merge two records by
  *  union of their day-sets, then write the merged days back. Lets the
  *  cloud-sync bundle carry "I studied on these dates" across devices
@@ -89,18 +188,66 @@ export function mergeStreakRecords(
   return { days: Array.from(set).sort().slice(-400) };
 }
 
-/** Walk backward from today through consecutive days present in `days`. */
-export function getStreak(): number {
+/** Streak state — separates the chain LENGTH from whether today is
+ *  already secured. UI uses both: length drives the number, litToday
+ *  drives the colour. User feedback: "如果昨天打卡了，昨天是 1，今天
+ *  还没打卡，那个火花应该是 1 且是灰色的；如果今天打卡了，那就应该
+ *  是 2 彩色的". The old `getStreak()` only counted while today was
+ *  logged, so it dropped to 0 the moment midnight rolled over, even
+ *  when yesterday was logged — that's the "为什么从 0 开始" the user
+ *  saw. */
+export type StreakState = {
+  /** Days in the live chain — includes today if logged, else falls
+   *  back to yesterday's chain (still alive, but unprotected). */
+  count: number;
+  /** True iff today is already in the logged-days set. Drives the
+   *  chip colour: lit (cinnabar) vs. grey. */
+  litToday: boolean;
+  /** True when the chain is fully broken — last logged day is 2+
+   *  days ago. count is 0 in this state. */
+  broken: boolean;
+};
+
+export function getStreakState(): StreakState {
   const { days } = read();
-  if (days.length === 0) return 0;
-  const set = new Set(days);
+  if (days.length === 0) return { count: 0, litToday: false, broken: true };
+  const loggedSet = new Set(days);
+  // Pull in any auto-applied freeze protections — these days count
+  // as logged for chain-walk purposes. Applied lazily so the user
+  // doesn't have to do anything; missing a day just consumes 1
+  // freeze if they have any.
+  const protectedSet = applyPendingFreezes(loggedSet);
+  const set = new Set<string>([...loggedSet, ...protectedSet]);
+  const today = todayStr();
+  const yesterday = dateAddDays(today, -1);
+
+  // Anchor: walk backward from today (if logged) or yesterday (if
+  // logged or protected). If neither, the chain is officially broken.
+  let cursor: string;
+  let litToday: boolean;
+  if (loggedSet.has(today)) {
+    cursor = today;
+    litToday = true;
+  } else if (set.has(yesterday)) {
+    cursor = yesterday;
+    litToday = false;
+  } else {
+    return { count: 0, litToday: false, broken: true };
+  }
+
   let count = 0;
-  let cursor = todayStr();
   while (set.has(cursor)) {
     count += 1;
     cursor = dateAddDays(cursor, -1);
   }
-  return count;
+  return { count, litToday, broken: false };
+}
+
+/** Legacy: returns just the chain count. Kept so any future callers
+ *  that only need a number don't break. The reactive UI now uses
+ *  `useStreakState()` for the lit-today colour. */
+export function getStreak(): number {
+  return getStreakState().count;
 }
 
 /** Record activity for today. Returns the new streak count. Awards
@@ -124,14 +271,20 @@ export function recordActivity(): number {
 
 /** Reactive hook — re-renders when streak changes elsewhere. */
 export function useStreak(): number {
-  const [n, setN] = useState(0);
+  return useStreakState().count;
+}
+
+/** Reactive hook returning the full streak state (count + lit-today
+ *  + broken). Used by StreakChip to colour the flame correctly. */
+export function useStreakState(): StreakState {
+  const [s, setS] = useState<StreakState>({ count: 0, litToday: false, broken: true });
   useEffect(() => {
-    setN(getStreak());
-    const handler = () => setN(getStreak());
+    setS(getStreakState());
+    const handler = () => setS(getStreakState());
     window.addEventListener(EVT, handler);
     window.addEventListener("storage", handler);
-    // Also recompute on focus — covers the case where the user left
-    // the tab open overnight and crossed midnight.
+    // Recompute on focus — covers the case where the user left the tab
+    // open overnight and crossed midnight (today switches over).
     window.addEventListener("focus", handler);
     return () => {
       window.removeEventListener(EVT, handler);
@@ -139,5 +292,5 @@ export function useStreak(): number {
       window.removeEventListener("focus", handler);
     };
   }, []);
-  return n;
+  return s;
 }

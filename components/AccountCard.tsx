@@ -21,6 +21,14 @@ export default function AccountCard() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  // Same `loaded` pattern AuthMenu uses — distinguishes "we haven't
+  // asked Supabase yet" from "we asked and the answer is null". User
+  // bug: "wherever I go into profile the profile card always flash from
+  // need to log in to already logged in". Root cause: the signed-out
+  // variant rendered on every mount the instant `mounted` flipped true,
+  // while `supabase.auth.getUser()` was still in-flight. A neutral
+  // skeleton until the answer lands kills the flash.
+  const [loaded, setLoaded] = useState(false);
   const [tierName, setTierName] = useState<string>("青铜 III");
   const [tierColor, setTierColor] = useState<string>("#b88455");
   const [tierSeal, setTierSeal] = useState<string>("铜");
@@ -28,12 +36,22 @@ export default function AccountCard() {
   // Auth state
   useEffect(() => {
     setMounted(true);
-    if (!isSupabaseConfigured()) return;
+    if (!isSupabaseConfigured()) {
+      setLoaded(true);
+      return;
+    }
     const supabase = getSupabase();
-    if (!supabase) return;
-    supabase.auth.getUser().then(({ data }) => setUser(data.user ?? null));
+    if (!supabase) {
+      setLoaded(true);
+      return;
+    }
+    supabase.auth.getUser().then(({ data }) => {
+      setUser(data.user ?? null);
+      setLoaded(true);
+    });
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
       setUser(session?.user ?? null);
+      setLoaded(true);
     });
     return () => sub.subscription.unsubscribe();
   }, []);
@@ -70,14 +88,50 @@ export default function AccountCard() {
     null;
 
   const signOut = async () => {
-    const supabase = getSupabase();
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    router.refresh();
+    // Use the shared helper — pushes pending changes, signs out of
+    // Supabase, AND wipes local ink.* / sb-* keys so the next user
+    // on this device starts clean. Plain `supabase.auth.signOut()`
+    // alone was leaving the previous user's progress / coins / Mò
+    // Mò history on the device.
+    const { signOutAndClear } = await import("@/lib/sign-out");
+    await signOutAndClear("/login");
   };
 
+  // ─── Pre-load skeleton — runs on SSR AND pre-resolve ──────────
+  // Render the neutral skeleton whenever we don't have a definitive
+  // auth answer yet. Critically, this also fires during SSR (loaded
+  // starts at false on the server) so the FIRST PAINT is the
+  // skeleton — NOT the signed-in JSX shell with an empty "Local
+  // device · not signed in" email placeholder that the user
+  // misreads as "I'm signed out". After hydration the same skeleton
+  // stays put until Supabase resolves, then a single transition to
+  // the real card. No `mounted` gate — that was the original bug.
+  // User: "我刚进去它会闪一下，从'还未登录'闪到'登录'状态... 这个登录
+  //  状态你要把它固定住".
+  if (isSupabaseConfigured() && !loaded) {
+    return (
+      <div
+        className="card-float rounded-3xl bg-surface p-5 sm:p-6"
+        aria-busy="true"
+        aria-live="polite"
+      >
+        <div className="flex items-center gap-4 mb-4">
+          <div
+            aria-hidden
+            className="w-14 h-14 rounded-full bg-muted/60 animate-pulse"
+          />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-4 w-32 rounded-full bg-muted/60 animate-pulse" />
+            <div className="h-3 w-44 rounded-full bg-muted/40 animate-pulse" />
+          </div>
+        </div>
+        <div className="h-11 rounded-full bg-muted/40 animate-pulse" />
+      </div>
+    );
+  }
+
   // ─── Signed-out variant ────────────────────────────────────────
-  if (mounted && isSupabaseConfigured() && !user) {
+  if (isSupabaseConfigured() && !user) {
     return (
       <div className="card-float rounded-3xl bg-surface p-5 sm:p-6">
         <div className="flex items-center gap-4 mb-4">

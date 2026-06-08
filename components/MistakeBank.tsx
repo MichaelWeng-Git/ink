@@ -42,6 +42,21 @@ export default function MistakeBank() {
 
   const [mode, setMode] = useState<Mode>("list");
 
+  // Deep-link auto-study: visiting `/mistakes?go=study` skips the
+  // list and drops straight into the review flow. Used by the
+  // Practice hero so users coming from "Fix N mistakes" don't have
+  // to tap a second time. Only fires once on mount to avoid
+  // re-triggering after the user manually exits study mode.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("go") === "study") {
+        setMode("study");
+      }
+    } catch {}
+  }, []);
+
   const entries = useMemo(() => {
     if (!mounted) return [];
     return mistakeList()

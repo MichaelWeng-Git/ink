@@ -8,8 +8,11 @@ export const metadata = {
 
 export default function ToneSleuthPage() {
   return (
-    <div className="mx-auto max-w-2xl px-4 sm:px-6 pt-3 pb-4 min-h-dvh flex flex-col">
-      <div className="mb-3 flex">
+    <div
+      className="mx-auto max-w-2xl px-4 sm:px-6 pb-4 min-h-dvh flex flex-col"
+      style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 14px)" }}
+    >
+      <div className="mt-1 mb-3 flex">
         <QuitGameButton />
       </div>
       <div className="flex-1">

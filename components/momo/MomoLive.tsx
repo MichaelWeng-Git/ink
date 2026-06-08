@@ -6,7 +6,7 @@ import VoiceMeter from "@/components/momo/VoiceMeter";
 import { readPlacement } from "@/lib/placement";
 import { useVoiceCapture } from "@/lib/voice-capture";
 import { hapticTap } from "@/lib/haptic";
-import { speakAndWait } from "@/lib/speak";
+import { speakAndWait, isTtsMuted, setTtsMuted } from "@/lib/speak";
 import { getSupabase } from "@/lib/supabase";
 import {
   useMomoThread,
@@ -33,6 +33,11 @@ import {
 
 type State = "idle" | "listening" | "transcribing" | "thinking" | "speaking";
 
+// Idle greeting bubble lives near Mò Mò when nothing's happening yet —
+// random one-liner so the page isn't dead silent before the first
+// turn. Restored after a one-turn deletion mistake (user clarified:
+// "not that one, like the one that says how do i order a coffee" —
+// the starter chips were the thing to delete, not this bubble).
 const IDLE_GREETINGS = [
   "How's your day today?",
   "What's on your agenda?",
@@ -105,19 +110,32 @@ export default function MomoLive() {
             userId = data.user?.id ?? null;
           }
         } catch {}
-        const res = await fetch("/api/momo", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            messages: [...thread, userTurn].map((t) => ({
-              role: t.role,
-              content: t.content,
-            })),
-            hskLevel,
-            tone: prefs.tone,
-            userId,
-          }),
-        });
+        // 18-second hard timeout — if Claude or the network hangs,
+        // we'd rather surface "didn't catch that, try again" than
+        // leave the user staring at three thinking dots forever.
+        // AbortController + race so the request gets cleanly killed
+        // (no zombie fetch still in flight after the catch fires).
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 18_000);
+        let res: Response;
+        try {
+          res = await fetch("/api/momo", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              messages: [...thread, userTurn].map((t) => ({
+                role: t.role,
+                content: t.content,
+              })),
+              hskLevel,
+              tone: prefs.tone,
+              userId,
+            }),
+            signal: controller.signal,
+          });
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
         if (!res.ok) throw new Error("send failed");
         const reply = (await res.json()) as {
           hanzi: string;
@@ -159,14 +177,33 @@ export default function MomoLive() {
         showText();
       } catch (e) {
         console.error("[momo] sendText error", e);
+        // Differentiate timeout vs. other errors. Timeout = "took
+        // too long, try again" (most likely a transient hiccup the
+        // user can retry past). Other = generic recovery copy.
+        const isTimeout =
+          e instanceof DOMException && e.name === "AbortError";
         appendTurn({
           role: "assistant",
-          content: "嗯…我没听清。再说一遍？",
-          pinyin: "ńg… wǒ méi tīng qīng. Zài shuō yī biàn?",
-          en: "Hmm… didn't catch that.",
+          content: isTimeout
+            ? "嗯…我想得有点慢，再问我一遍？"
+            : "嗯…我没听清。再说一遍？",
+          pinyin: isTimeout
+            ? "ńg… wǒ xiǎng de yǒu diǎn màn, zài wèn wǒ yī biàn?"
+            : "ńg… wǒ méi tīng qīng. Zài shuō yī biàn?",
+          en: isTimeout
+            ? "Took me a moment — ask me again?"
+            : "Hmm… didn't catch that.",
           mood: "thinking",
           ts: Date.now(),
         });
+        // Brief banner so the user knows it was a real issue, not
+        // Mò Mò being coy. Auto-clears.
+        setErrorBanner(
+          isTimeout
+            ? "Mò Mò took too long. Try again."
+            : "Mò Mò couldn't reply. Try again.",
+        );
+        setTimeout(() => setErrorBanner(null), 4500);
       } finally {
         setState("idle");
       }
@@ -261,6 +298,12 @@ export default function MomoLive() {
         background: `radial-gradient(circle at 50% 35%, ${prefs.tint}26 0%, ${prefs.tint}08 35%, transparent 65%)`,
       }}
     >
+      {/* Mute toggle — top-right of the Mò Mò card. Public-place
+          safety net so users don't get their Mò Mò reply blasted on
+          a bus. State persists in localStorage; the speaker icon
+          flips to a struck-through version when muted. */}
+      <MuteToggle />
+
       <Headline state={state} />
 
       {/* Error banner — surfaces failures (Whisper config, network,
@@ -403,43 +446,26 @@ export default function MomoLive() {
 
       {typeMode && <div style={{ height: 80 + kbHeight }} aria-hidden />}
 
-      {/* Starter prompt chips — only when the conversation hasn't begun
-          (no thread yet) and we're not already typing. Lowers the
-          first-message barrier: user doesn't have to think of what to
-          ask Mò Mò; tap a chip → it sends straight away. Disappears as
-          soon as the first turn lands so we don't keep nagging. */}
-      {!typeMode && state === "idle" && thread.length === 0 && (
-        <div className="w-full max-w-md px-4 mt-2 mb-1 flex flex-wrap justify-center gap-1.5">
-          {[
-            // User: "delete the what does something something mean" —
-            // removed the 内卷 chip. Three remaining starter prompts
-            // cover the same range (translate / how-to / culture).
-            "How do I order coffee?",
-            "Translate “I’m tired” to Chinese",
-            "Teach me one idiom",
-          ].map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => {
-                hapticTap();
-                void sendText(p);
-              }}
-              className="press inline-flex items-center h-8 px-3 rounded-full text-[12px] font-bold transition-colors"
-              style={{
-                background: "var(--surface)",
-                color: "var(--foreground)",
-                border: "1px solid var(--border)",
-                boxShadow: "0 3px 0 var(--border)",
-              }}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Starter prompt chips deleted per user — "delete the help word
+          for Mò Mò" / "the few sentences below the momo". The chips
+          were meant to lower the first-message barrier (tap a sample
+          question to send), but the user finds them noisy and prefers
+          the mascot + "Ask anything" CTA carry the page on their own.
+          The mic + Ask-anything button still cover voice + text entry. */}
 
+      {/* "Ask anything" cinnabar button deleted per user — they read
+          it as a redundant prompt cluttering the space below Mò Mò.
+          Voice-first means the mascot ITSELF is the entry point: tap
+          → talk → done. For users who'd rather type (or whose mic is
+          blocked), the small text-mode link below stays as a quiet
+          secondary affordance — small grey text, doesn't compete with
+          the mascot. */}
       {!typeMode && (
+        // "or type" chip — was 11px uppercase grey link, user
+        // reported it was almost invisible after the "Ask anything"
+        // primary button got deleted. Now a proper pill (still
+        // clearly secondary — outlined, no fill, no hard ledge —
+        // but big enough to find without squinting).
         <button
           type="button"
           onClick={() => {
@@ -451,13 +477,16 @@ export default function MomoLive() {
               }, 50);
             });
           }}
-          className="press mt-1 inline-flex items-center justify-center h-11 px-6 rounded-full text-white text-sm font-extrabold tracking-tight"
+          className="press mt-3 inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-extrabold tracking-tight transition-colors"
           style={{
-            background: "var(--cinnabar)",
-            boxShadow: "0 5px 0 var(--cinnabar-deep)",
+            background: "var(--surface)",
+            color: "var(--foreground)",
+            border: "1.5px solid var(--border)",
           }}
+          aria-label="Type instead of voice"
         >
-          Ask anything
+          <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>✎</span>
+          or type
         </button>
       )}
 
@@ -584,5 +613,70 @@ function Headline({ state }: { state: State }) {
     >
       {text}
     </h2>
+  );
+}
+
+/**
+ * Mute toggle — small absolute-positioned pill in the top-right of
+ * Mò Mò Live. Click toggles ink.tts.muted; the icon flips between
+ * speaker and speaker-with-slash so a glance tells you the state.
+ *
+ * Persists across reloads (lib/speak handles storage); re-renders
+ * on the cross-tab `ink:tts-muted` event so muting in one tab
+ * mirrors to the others.
+ */
+function MuteToggle() {
+  const [muted, setMuted] = useState<boolean>(false);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setMuted(isTtsMuted());
+    const refresh = () => setMuted(isTtsMuted());
+    window.addEventListener("ink:tts-muted", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("ink:tts-muted", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        hapticTap();
+        setTtsMuted(!muted);
+        setMuted(!muted);
+      }}
+      aria-pressed={muted}
+      aria-label={muted ? "Unmute Mò Mò's voice" : "Mute Mò Mò's voice"}
+      className="press absolute z-10 grid place-items-center transition-colors"
+      style={{
+        top: 6,
+        right: 8,
+        width: 36,
+        height: 36,
+        borderRadius: 999,
+        background: muted ? "var(--muted)" : "var(--surface)",
+        color: muted ? "var(--muted-foreground)" : "var(--foreground)",
+        border: "1.5px solid var(--border)",
+        boxShadow: "0 4px 10px -4px rgba(13,17,36,0.18)",
+      }}
+    >
+      {muted ? (
+        // Speaker with slash
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <line x1="22" y1="9" x2="16" y2="15" />
+          <line x1="16" y1="9" x2="22" y2="15" />
+        </svg>
+      ) : (
+        // Speaker with waves
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </svg>
+      )}
+    </button>
   );
 }

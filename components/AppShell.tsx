@@ -50,6 +50,12 @@ function isFullscreenRoute(pathname: string): boolean {
     pathname === "/game/tone-sleuth" ||
     pathname === "/game/brain-teaser"
   ) return true;
+  // Ink Rumble — fullscreen game stage like Ratio Rumble. The page
+  // owns its own Back affordance inside the dark frame; the global
+  // mobile header (Ink logo + streak + search + avatar) was just
+  // chrome noise above the battle. User: "the word rumble page look
+  // very unclean and bad" + "make it look like the real ratio rumble".
+  if (pathname.startsWith("/ink-rumble")) return true;
   return false;
 }
 
@@ -95,15 +101,29 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <main
+        // `data-game-page` flips on for every fullscreen flow (Word
+        // Dragon, Ink Rumble, Idiom Fill, Brain Teaser, etc.). Tied
+        // to the CSS in globals.css that kills pull-to-refresh,
+        // long-press menus, and drag-select while inside a game.
+        data-game-page={isFullscreen ? "true" : undefined}
+        // Lightweight page-transition fade — keyed off pathname so
+        // <main>'s children remount on every route change and the
+        // `route-fade` class restarts. ~140ms opacity ease keeps the
+        // app from feeling "咔嚓" hard-cut between tabs without
+        // adding the 240ms page slide the user vetoed in task #41.
+        key={pathname}
         className={
-          isMarketing
+          (isMarketing
             ? "min-h-screen"
             : isFullscreen
               ? // Fullscreen flows: no top chrome, no bottom-nav padding —
                 // the flow owns the entire viewport (and provides its own
                 // Back ✕ + progress).
                 "md:ml-56 min-h-screen overflow-x-hidden"
-              : "md:ml-56 md:pt-14 pb-20 md:pb-10 min-h-screen overflow-x-hidden"
+              : "md:ml-56 md:pt-14 pb-20 md:pb-10 min-h-screen overflow-x-hidden") +
+          // Skip the fade on marketing routes so the landing page
+          // doesn't blink in for inbound social-share visitors.
+          (isMarketing ? "" : " route-fade")
         }
       >
         {/* No PageTransition wrapper — it remounted the whole page

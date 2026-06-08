@@ -43,11 +43,25 @@ function shuffleQuestions<T>(arr: T[]): T[] {
 export default function BrainTeaserGame() {
   // Shuffle question order per session so the second playthrough isn't
   // identical to the first.
-  const deck = useMemo(() => shuffleQuestions(BRAIN_TEASERS), []);
+  // Trim each session to 10 questions out of the full 40-item bank.
+  // Was: shuffle all 40 → marathon 8-10 min play that felt like
+  // homework. 10 keeps it ~2-3 minutes, so the player can drop in
+  // between commutes and finish a run. Different 10 each session
+  // because the shuffle reseeds on every mount.
+  const SESSION_LENGTH = 10;
+  const deck = useMemo(
+    () => shuffleQuestions(BRAIN_TEASERS).slice(0, SESSION_LENGTH),
+    [],
+  );
   const [phase, setPhase] = useState<Phase>("intro");
   const [idx, setIdx] = useState(0);
   const [pick, setPick] = useState<number | null>(null);
   const [score, setScore] = useState(0);
+  // Consecutive-correct streak — resets to 0 on any wrong answer.
+  // Shown as a 🔥-style chip in the HUD so back-to-back correct
+  // answers feel rewarded. Hidden when 0 to keep the HUD clean.
+  const [streak, setStreak] = useState(0);
+  const [bestStreak, setBestStreak] = useState(0);
   const [tick, setTick] = useState(THINK_SECONDS);
   const tickTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -88,8 +102,16 @@ export default function BrainTeaserGame() {
     if (i === q.correctIdx) {
       hapticSuccess();
       setScore((s) => s + 1);
+      setStreak((s) => {
+        const next = s + 1;
+        if (next > bestStreak) setBestStreak(next);
+        // Stronger haptic on every 3rd in-a-row — Duolingo combo feel.
+        if (next > 0 && next % 3 === 0) hapticTriumph();
+        return next;
+      });
     } else {
       hapticError();
+      setStreak(0);
     }
   };
 
@@ -109,7 +131,12 @@ export default function BrainTeaserGame() {
   if (phase === "done") {
     const pct = Math.round((score / total) * 100);
     return (
-      <div className="mx-auto max-w-md px-4 py-6 fade-up min-h-dvh flex flex-col">
+      <div
+        className="mx-auto max-w-md px-4 pb-6 fade-up min-h-dvh flex flex-col"
+        // Safe-area top — was `py-6` (24px fixed). On 14 Pro+ the Back
+        // button landed UNDER the Dynamic Island in PWA mode.
+        style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 24px)" }}
+      >
         <div className="mb-3">
           <BackButton fallbackHref="/game" label="Back" variant="pill" />
         </div>
@@ -165,11 +192,35 @@ export default function BrainTeaserGame() {
           "linear-gradient(180deg, color-mix(in oklab, var(--plum) 14%, var(--background)) 0%, var(--background) 60%)",
       }}
     >
-      <div className="mx-auto max-w-md px-4 pt-4 pb-10 fade-up flex flex-col min-h-dvh">
+      <div
+        className="mx-auto max-w-md px-4 pb-10 fade-up flex flex-col min-h-dvh"
+        // Safe-area top — was `pt-4` (16px), Back landed under
+        // Dynamic Island on iPhone 14 Pro+ in PWA mode.
+        style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 18px)" }}
+      >
         {/* Header — back + progress + score */}
         <div className="flex items-center justify-between gap-2 mb-4">
           <BackButton fallbackHref="/game" label="Back" variant="pill" />
           <div className="flex items-center gap-2">
+            {/* Streak chip — only renders when there's a streak so the
+                HUD stays clean from question 1. ≥3 in-a-row lights it
+                up cinnabar for the combo feel. */}
+            {streak > 0 && (
+              <span
+                key={`bt-streak-${streak}`}
+                className="spring inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-white text-[11px] font-extrabold tabular-nums"
+                style={{
+                  background: streak >= 3 ? "var(--cinnabar)" : "var(--apricot-deep)",
+                  boxShadow: streak >= 3
+                    ? "0 5px 9px -3px var(--cinnabar-deep)"
+                    : "0 3px 6px -2px var(--apricot-deep)",
+                }}
+                title={`${streak} correct in a row`}
+              >
+                <span aria-hidden style={{ fontSize: 12 }}>🔥</span>
+                {streak}
+              </span>
+            )}
             <span className="inline-flex items-center h-8 px-3 rounded-full bg-surface card-float text-[11px] font-extrabold tabular-nums">
               {idx + 1} / {total}
             </span>

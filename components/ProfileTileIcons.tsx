@@ -30,50 +30,62 @@ function frame(children: React.ReactNode, size: number) {
   );
 }
 
-/** Vault — wooden chest, multicolour (wood + gold) cartoon. */
+/** Vault — wooden treasure chest. User: "宝箱你就做成中间是木头质感
+ *  的棕色，旁边是金色的边框". Redesigned to be visually OBVIOUS:
+ *  brown wood center dominates the silhouette, fat gold bands run
+ *  around the perimeter, big gold padlock dead center. Dropped the
+ *  earlier sparkles / loose coins — they competed with the chest
+ *  shape and made the icon read as "general treasure scatter"
+ *  instead of "a chest". */
 export function TreasureChestIcon({ size = 26 }: IconProps) {
-  const wood = "#7a4a2a";
-  const woodLight = "#9b6238";
-  const gold = "#e0b047";
-  const goldDark = "#a07a20";
+  const wood = "#8b5a2b";       // mid-brown, reads as wood at small sizes
+  const woodDark = "#5e3a18";   // shadow / plank seam
+  const gold = "#e6b73d";       // bright gold trim
+  const goldDark = "#9b7416";   // gold shadow + lock detail
   return frame(
     <g stroke="none">
-      {/* Lid — domed, cartoonish bulge */}
+      {/* Lid — slightly domed brown rectangle. Sized so the body and
+          lid together fill the icon center, leaving the gold trim to
+          ride the outer edges. */}
       <path
-        d="M3 11 Q 3 5, 12 5 Q 21 5, 21 11 L 21 12 L 3 12 z"
+        d="M3 8 Q 3 4.5, 6 4.5 L 18 4.5 Q 21 4.5, 21 8 L 21 10 L 3 10 z"
         fill={wood}
       />
-      {/* Lid grain — single fat arc */}
+      {/* Wood plank seam across the lid */}
       <path
-        d="M5 9 Q 12 6.5, 19 9"
-        fill="none"
-        stroke={woodLight}
-        strokeWidth={0.8}
+        d="M3.6 7 L 20.4 7"
+        stroke={woodDark}
+        strokeWidth={0.45}
         strokeLinecap="round"
-        opacity={0.85}
+        opacity={0.55}
       />
-      {/* Gold rim */}
-      <rect x={2.4} y={11.5} width={19.2} height={1.3} rx={0.4} fill={gold} />
-      {/* Body */}
-      <rect x={3} y={12.6} width={18} height={7.4} rx={1.8} fill={wood} />
-      {/* Big gold corner brackets (chunkier than before) */}
-      <path d="M3 12.6 L 3 15 L 5 15 L 5 12.6 z M 3 17.6 L 3 20 L 5 20 L 5 17.6 z" fill={gold} />
-      <path d="M21 12.6 L 21 15 L 19 15 L 19 12.6 z M 21 17.6 L 21 20 L 19 20 L 19 17.6 z" fill={gold} />
-      {/* Lock plate — bigger, cartoony */}
-      <rect x={10} y={13.4} width={4} height={4.6} rx={0.8} fill={gold} />
-      <rect x={10} y={13.4} width={4} height={4.6} rx={0.8} fill="none" stroke={goldDark} strokeWidth={0.4} />
-      <circle cx={12} cy={15.2} r={0.85} fill={goldDark} />
-      <rect x={11.55} y={15.6} width={0.9} height={1.7} rx={0.45} fill={goldDark} />
-      {/* Two big plump coins */}
-      <circle cx={6.4} cy={9} r={1.9} fill={gold} stroke={goldDark} strokeWidth={0.4} />
-      <circle cx={17.6} cy={8.6} r={2.1} fill={gold} stroke={goldDark} strokeWidth={0.4} />
-      <path d="M16.5 7.8 L 17.6 8.5 L 18.7 7.8 M 16.4 8.8 L 18.8 8.8" stroke={goldDark} strokeWidth={0.5} strokeLinecap="round" fill="none" />
-      {/* Sparkle */}
-      <path
-        d="M20 2.6 L 20.5 4 L 21.9 4.5 L 20.5 5 L 20 6.4 L 19.5 5 L 18.1 4.5 L 19.5 4 z"
-        fill="currentColor"
-        opacity={0.95}
+      {/* Body — main brown rectangle */}
+      <rect x={3} y={10} width={18} height={10} rx={1.2} fill={wood} />
+      {/* Horizontal plank seam across the body */}
+      <line
+        x1={3.6} x2={20.4} y1={15} y2={15}
+        stroke={woodDark} strokeWidth={0.45} opacity={0.55}
       />
+
+      {/* Gold trim — top band (where lid meets body) */}
+      <rect x={2.5} y={9.6} width={19} height={1.2} rx={0.3} fill={gold} />
+      {/* Gold trim — bottom band */}
+      <rect x={2.5} y={19} width={19} height={1.4} rx={0.3} fill={gold} />
+      {/* Gold trim — left vertical strap */}
+      <rect x={2.5} y={4.5} width={1.3} height={16} rx={0.3} fill={gold} />
+      {/* Gold trim — right vertical strap */}
+      <rect x={20.2} y={4.5} width={1.3} height={16} rx={0.3} fill={gold} />
+
+      {/* Big gold padlock in the dead center — reads instantly as
+          "chest with lock" even at 22px. */}
+      <rect x={9.5} y={12.2} width={5} height={5.6} rx={0.9} fill={gold} />
+      <rect
+        x={9.5} y={12.2} width={5} height={5.6} rx={0.9}
+        fill="none" stroke={goldDark} strokeWidth={0.4}
+      />
+      {/* Keyhole — circle + tail */}
+      <circle cx={12} cy={14.2} r={0.75} fill={goldDark} />
+      <rect x={11.6} y={14.6} width={0.8} height={1.8} rx={0.4} fill={goldDark} />
     </g>,
     size,
   );
@@ -116,25 +128,47 @@ export function HanziDexIcon({ size = 26 }: IconProps) {
   );
 }
 
-/** Medal — round disc with chunky ribbon tails + a big smiling star. */
+/** Medal — gold disc with a "1st place" pleated ribbon. User feedback:
+ *  "奖牌看着像那种怪兽有犄角一样". Root cause was the two thick triangular
+ *  ribbon "tails" that fanned UPWARD from the disc — at small sizes they
+ *  read as horns/antlers, not ribbons. New design hangs a single pleated
+ *  ribbon ABOVE the disc (the way real 1st-place medals look), then puts
+ *  a clean star inside. No more face-on-the-star — three nested decorations
+ *  inside one circle was the busy chrome that made the icon hard to parse. */
 export function MedalIcon({ size = 26 }: IconProps) {
+  const gold = "#e6b73d";
+  const goldDark = "#9b7416";
+  const ribbon = "#c0432e";       // cinnabar red — the classic medal ribbon
+  const ribbonDark = "#7a2a1c";
   return frame(
     <g stroke="none">
-      {/* Ribbon — two thick flowing tails, slightly curled */}
-      <path d="M6 2 Q 8 4, 11 11 L 7 12 z" fill="currentColor" opacity={0.85} />
-      <path d="M18 2 Q 16 4, 13 11 L 17 12 z" fill="currentColor" opacity={0.85} />
-      {/* Disc — chunky */}
-      <circle cx={12} cy={16} r={6} fill="currentColor" />
-      <circle cx={12} cy={16} r={4.2} fill="none" stroke="white" strokeWidth={1} opacity={0.85} />
-      {/* Star — fat */}
+      {/* Ribbon — pleated band hanging straight down above the disc.
+          Two outer trapezoids form the V-cut hem at the top, a center
+          rectangle gives the pleat. Reads instantly as "medal ribbon". */}
       <path
-        d="M12 12.6 L 13.1 15.2 L 15.9 15.4 L 13.7 17.2 L 14.4 19.9 L 12 18.4 L 9.6 19.9 L 10.3 17.2 L 8.1 15.4 L 10.9 15.2 z"
-        fill="white"
+        d="M6 2 L 12 5 L 12 11 L 8.5 11 z"
+        fill={ribbon}
       />
-      {/* Tiny face on the star — two dot eyes + a smile, hidden small */}
-      <circle cx={11.2} cy={16.2} r={0.35} fill="currentColor" />
-      <circle cx={12.8} cy={16.2} r={0.35} fill="currentColor" />
-      <path d="M11.3 17 Q 12 17.5, 12.7 17" stroke="currentColor" strokeWidth={0.5} fill="none" strokeLinecap="round" />
+      <path
+        d="M18 2 L 12 5 L 12 11 L 15.5 11 z"
+        fill={ribbon}
+      />
+      {/* Center pleat shadow — small darker stripe down the middle */}
+      <rect x={11.6} y={5} width={0.8} height={6} fill={ribbonDark} opacity={0.55} />
+
+      {/* Disc — chunky gold circle, slightly overlapping ribbon bottom */}
+      <circle cx={12} cy={16} r={6} fill={gold} />
+      {/* Inner ring — subtle bevel */}
+      <circle
+        cx={12} cy={16} r={4.4}
+        fill="none" stroke={goldDark} strokeWidth={0.6} opacity={0.6}
+      />
+
+      {/* Star inside — single clean shape, no face. Fills the disc center. */}
+      <path
+        d="M12 12.4 L 13.2 14.9 L 16 15.3 L 14 17.3 L 14.5 20 L 12 18.7 L 9.5 20 L 10 17.3 L 8 15.3 L 10.8 14.9 z"
+        fill={goldDark}
+      />
     </g>,
     size,
   );

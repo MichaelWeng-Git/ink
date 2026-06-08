@@ -405,7 +405,17 @@ export default function InkRumble() {
   const acc = accentVars(enemy.accent);
 
   return (
-    <div style={{ background: "var(--background)", minHeight: "100dvh" }}>
+    <div
+      style={{
+        background: "var(--background)",
+        minHeight: "100dvh",
+        // Safe-area top — the global mobile header is hidden on
+        // /ink-rumble now (AppShell flagged it fullscreen), so the
+        // page is responsible for keeping the Back button clear of
+        // the iOS Dynamic Island / notch.
+        paddingTop: "max(env(safe-area-inset-top, 0px), 8px)",
+      }}
+    >
     <div className="mx-auto max-w-xl px-2 sm:px-3 py-2 sm:py-3 fade-up">
     {/* Top row — proper cinnabar BackButton (replaces the tiny grey
         "Quit" text that lived inside the dark VsStrip). User
@@ -414,18 +424,26 @@ export default function InkRumble() {
         own row above the dark stage so it never collides with the
         battle UI. Clicking opens the quit-confirm sheet just like the
         old Quit text did. */}
+    {/* User: "back button is too big". Shrunk from h-9 px-3 / 12px
+        (which matched primary CTAs and competed with the battle UI)
+        to h-7 px-2.5 / 10.5px — chip-sized, still cinnabar so the
+        affordance is obvious, but visually subordinate to Attack /
+        Shuffle / Hint which are the real focal points. Removed the
+        chunky 4px hard ledge for a softer 2px drop so it doesn't
+        read like a "primary action". */}
     <div className="mb-2">
       <button
         type="button"
         onClick={() => { hapticTap(); setQuitOpen(true); }}
-        className="press inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-white text-[12px] font-extrabold tracking-tight"
+        className="press inline-flex items-center gap-1 h-7 px-2.5 rounded-full text-white text-[10.5px] font-extrabold tracking-tight"
         style={{
           background: "var(--cinnabar)",
-          boxShadow: "0 4px 0 var(--cinnabar-deep)",
+          boxShadow: "0 2px 0 var(--cinnabar-deep)",
         }}
         aria-label="Quit battle and go back"
       >
-        ← Back
+        <span aria-hidden style={{ fontSize: 11, lineHeight: 1 }}>←</span>
+        Back
       </button>
     </div>
     {/* DARK STAGE FRAME — wraps the entire battle scene. Gives the
@@ -457,14 +475,22 @@ export default function InkRumble() {
         onQuit={() => { hapticTap(); setQuitOpen(true); }}
       />
 
-      {/* Mission + Chain side-by-side ABOVE the grid (per user
-          "Mission 和 Chain 都在词的上面，然后把它们搞成一行，各分一半").
-          50/50 split on both mobile and desktop. */}
-      <div className="mt-2 sm:mt-3 grid grid-cols-2 gap-2">
-        <RecipeStrip mission={mission} preview={preview} />
-        <CauldronStrip
-          chain={chain} grid={grid} preview={preview} onClear={onClearChain}
+      {/* Mission + Chain FUSED into one banner — Ratio-Rumble style.
+          The old 50/50 split (Recipe card | Cauldron card) was the
+          single biggest "this looks messy" complaint from the user:
+          two cards of unequal content sat side-by-side, the cauldron
+          was empty most of the time ("Drag tiles to chain →"), and
+          the seams broke the flow between "what to build" and
+          "what you've built so far". Now: prompt + recipe live up top,
+          chain area lives directly below as a thin strip that only
+          earns space when there's something to show. */}
+      <div className="mt-2 sm:mt-3">
+        <MissionPanel
           mission={mission}
+          preview={preview}
+          chain={chain}
+          grid={grid}
+          onClear={onClearChain}
         />
       </div>
 
@@ -521,49 +547,119 @@ function VsStrip({
   const playerPct = Math.max(0, Math.min(100, (playerHp / PLAYER_MAX_HP) * 100));
   const mult = comboMultiplier(combo);
 
+  // Ratio-Rumble-style stacked VsStrip. Was: 5-column cramped row
+  // ( 笔 seal | YOU bar | Lvl chip | ENEMY bar | enemy seal ). Now:
+  // ENEMY block on top (big portrait + name + HP — that's who you're
+  // fighting, deserves visual priority), Lvl chip floats between as
+  // a quiet divider, YOU bar below as a thin pill (you don't need a
+  // 笔 portrait — the whole game IS you wielding the brush). User
+  // feedback: "the page look very unclean and bad".
   return (
-    <div className="relative rounded-3xl p-3 sm:p-3.5" style={{ background: "var(--surface)", boxShadow: "0 4px 10px -3px rgba(0,0,0,0.12)" }}>
-      <div className="flex items-center gap-2 sm:gap-3 relative">
-        <div className={`grid place-items-center rounded-2xl shrink-0 font-hanzi ${playerShake ? "rumble-shake" : ""}`}
-          style={{ width: 48, height: 48, background: "var(--jade)", color: "#fff", fontSize: 28, fontWeight: 700, lineHeight: 1, boxShadow: "0 4px 8px -2px var(--jade-deep)" }}>笔</div>
-
-        <div className={`flex-1 min-w-0 ${playerShake ? "rumble-shake" : ""}`}>
-          <div className="flex items-baseline justify-between gap-2 mb-0.5 min-w-0">
-            <span className="text-[10px] sm:text-[11px] font-extrabold tracking-tight text-jade-deep">YOU · 笔</span>
-            <div className="flex items-baseline gap-1">
-              {damageBuff && <span className="text-[8px] uppercase tracking-[0.18em] font-extrabold px-1 py-0.5 rounded-full bg-cinnabar-soft text-cinnabar-deep">⚔×1.5</span>}
-              {combo >= 2 && <span className="spring text-[9px] font-extrabold tabular-nums text-cinnabar-deep">连×{mult}</span>}
-            </div>
-          </div>
-          <div className="relative h-3 sm:h-4 rounded-full overflow-hidden" style={{ background: "var(--muted)", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.08)" }} dir="rtl">
-            <div className="h-full transition-all duration-500 ease-out" style={{ width: `${playerPct}%`, background: playerPct < 30 ? "var(--cinnabar)" : "var(--jade)", boxShadow: "none"}} />
-            <span className="absolute inset-0 grid place-items-center text-[9px] sm:text-[10px] font-extrabold tabular-nums text-white" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.25)", direction: "ltr" }}>{playerHp} / {PLAYER_MAX_HP}</span>
-          </div>
-        </div>
-
-        <div className="flex flex-col items-center shrink-0">
-          {/* Tiny "Quit" text removed — the cinnabar Back button now
-              lives above the stage frame and handles this. */}
-          <div key={enemyIdx} className="pop grid place-items-center rounded-xl"
-            style={{ background: "var(--foreground)", color: "var(--background)", minWidth: 50, padding: "3px 8px" }}>
-            <div className="text-[7px] uppercase tracking-[0.22em] font-extrabold opacity-65 leading-none">Lvl</div>
-            <div className="text-sm sm:text-base font-extrabold tabular-nums leading-tight">{enemyIdx + 1}</div>
-          </div>
-        </div>
-
-        <div className={`relative flex-1 min-w-0 ${enemyShake ? "rumble-shake" : ""}`}>
+    <div
+      className="relative rounded-3xl p-3 sm:p-3.5"
+      style={{ background: "var(--surface)", boxShadow: "0 4px 10px -3px rgba(0,0,0,0.12)" }}
+    >
+      {/* ── Enemy row — big portrait on the right, name + HP bar fill
+            the left. Damage burst floats above the bar. ─────────── */}
+      <div className={`relative flex items-center gap-3 ${enemyShake ? "rumble-shake" : ""}`}>
+        <div className="relative flex-1 min-w-0">
           {verdict && verdict.damage > 0 && <DamageBurst key={verdictKey} verdict={verdict} />}
-          <div className="flex items-baseline justify-between gap-2 mb-0.5 min-w-0">
-            <span className="text-[10px] sm:text-[11px] font-extrabold tracking-tight truncate" style={{ color: accent.deep }}>{enemy.name.toUpperCase()} · {enemy.nameZh}</span>
+          <div className="flex items-baseline justify-between gap-2 mb-1">
+            <span
+              className="text-[11px] sm:text-[12px] font-extrabold tracking-tight truncate"
+              style={{ color: accent.deep }}
+            >
+              {enemy.name.toUpperCase()} · {enemy.nameZh}
+            </span>
+            <span
+              key={enemyIdx}
+              className="pop inline-flex items-center gap-1 rounded-full px-2 h-5 shrink-0"
+              style={{ background: "var(--foreground)", color: "var(--background)" }}
+            >
+              <span className="text-[8px] uppercase tracking-[0.22em] font-extrabold opacity-65 leading-none">Lvl</span>
+              <span className="text-[11px] font-extrabold tabular-nums leading-none">{enemyIdx + 1}</span>
+            </span>
           </div>
-          <div className="relative h-3 sm:h-4 rounded-full overflow-hidden" style={{ background: "var(--muted)", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.08)" }}>
-            <div className="h-full transition-all duration-700 ease-out" style={{ width: `${enemyPct}%`, background: accent.base, boxShadow: "none"}} />
-            <span className="absolute inset-0 grid place-items-center text-[9px] sm:text-[10px] font-extrabold tabular-nums text-white" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.25)" }}>{enemyHp} / {enemy.maxHp}</span>
+          <div
+            className="relative h-4 sm:h-5 rounded-full overflow-hidden"
+            style={{
+              background: "var(--muted)",
+              boxShadow: "inset 0 1px 2px rgba(0,0,0,0.08)",
+            }}
+          >
+            <div
+              className="h-full transition-all duration-700 ease-out"
+              style={{
+                width: `${enemyPct}%`,
+                background: accent.base,
+                boxShadow: "none",
+              }}
+            />
+            <span
+              className="absolute inset-0 grid place-items-center text-[10px] sm:text-[11px] font-extrabold tabular-nums text-white"
+              style={{ textShadow: "0 1px 2px rgba(0,0,0,0.25)" }}
+            >
+              {enemyHp} / {enemy.maxHp}
+            </span>
           </div>
         </div>
+        <div
+          className="grid place-items-center rounded-2xl shrink-0 font-hanzi"
+          style={{
+            width: 56, height: 56,
+            background: accent.base, color: "#fff",
+            fontSize: 32, fontWeight: 700, lineHeight: 1,
+            boxShadow: `0 4px 8px -2px ${accent.deep}`,
+          }}
+        >
+          {enemy.seal}
+        </div>
+      </div>
 
-        <div className={`grid place-items-center rounded-2xl shrink-0 font-hanzi ${enemyShake ? "rumble-shake" : ""}`}
-          style={{ width: 48, height: 48, background: accent.base, color: "#fff", fontSize: 28, fontWeight: 700, lineHeight: 1, boxShadow: `0 4px 8px -2px ${accent.deep}` }}>{enemy.seal}</div>
+      {/* ── You row — thin pill below the enemy. No avatar. Just the
+            label, any active buffs / combo, and the HP bar. The brush
+            (笔) is YOU — no need for a seal next to a HP bar. ────── */}
+      <div className={`mt-2.5 ${playerShake ? "rumble-shake" : ""}`}>
+        <div className="flex items-baseline justify-between gap-2 mb-1">
+          <span className="text-[10px] sm:text-[11px] font-extrabold tracking-tight text-jade-deep">
+            YOU · 笔
+          </span>
+          <div className="flex items-baseline gap-1">
+            {damageBuff && (
+              <span className="text-[8px] uppercase tracking-[0.18em] font-extrabold px-1.5 py-0.5 rounded-full bg-cinnabar-soft text-cinnabar-deep">
+                ⚔×1.5
+              </span>
+            )}
+            {combo >= 2 && (
+              <span className="spring text-[10px] font-extrabold tabular-nums text-cinnabar-deep">
+                连×{mult}
+              </span>
+            )}
+          </div>
+        </div>
+        <div
+          className="relative h-3 sm:h-3.5 rounded-full overflow-hidden"
+          style={{
+            background: "var(--muted)",
+            boxShadow: "inset 0 1px 2px rgba(0,0,0,0.08)",
+          }}
+          dir="rtl"
+        >
+          <div
+            className="h-full transition-all duration-500 ease-out"
+            style={{
+              width: `${playerPct}%`,
+              background: playerPct < 30 ? "var(--cinnabar)" : "var(--jade)",
+              boxShadow: "none",
+            }}
+          />
+          <span
+            className="absolute inset-0 grid place-items-center text-[9px] sm:text-[10px] font-extrabold tabular-nums text-white"
+            style={{ textShadow: "0 1px 2px rgba(0,0,0,0.25)", direction: "ltr" }}
+          >
+            {playerHp} / {PLAYER_MAX_HP}
+          </span>
+        </div>
       </div>
 
       <style jsx>{`
@@ -591,33 +687,83 @@ function DamageBurst({ verdict }: { verdict: Verdict }) {
 }
 
 /**
- * Compact Recipe strip — shows the mission prompt + required role
- * slots. Replaces both the old MissionCard and the old RecipeCard
- * because they were stealing too much vertical real-estate from the
- * grid. Slots flip filled when matched.
+ * MissionPanel — the new fused recipe + chain banner that replaces
+ * the old `RecipeStrip` + `CauldronStrip` 50/50 row.
+ *
+ * Why fused: the old layout put the recipe and the chain area in two
+ * separate cards side-by-side. The cauldron was empty most of the
+ * time (just an "edit pencil" icon + "Drag tiles to chain →" hint),
+ * which made the page look unfinished and broke the eye-flow between
+ * "what to build" (left card) and "what you've built" (right card).
+ *
+ * Now: one panel, three stacked rows.
+ *   • Row 1 — prompt (Chinese big, English sub) + ✕ Clear (only when
+ *     a chain exists).
+ *   • Row 2 — recipe dots (主 + 动 + 宾). Filled dots flip to solid
+ *     with a green ✓ corner the moment they match.
+ *   • Row 3 — chain preview chips. ONLY renders when chain has tiles,
+ *     so the panel collapses to two compact rows in the idle state
+ *     and grows when you start dragging. No more empty-state ghost
+ *     card eating vertical space.
+ *
+ * Ratio-Rumble parity: their "Your Potion" + "Recipe" sit in a single
+ * vertical block above the grid. Same idea here — one cohesive
+ * "mission" surface, no seams.
  */
-function RecipeStrip({ mission, preview }: { mission: Mission; preview: Verdict }) {
-  // Ratio-Rumble style: the recipe is presented as BIG colored
-  // ingredient dots — same way "0.5 green : 1 blue" reads at a glance
-  // in Ratio Rumble. Dots flip from soft-pastel to solid when their
-  // slot is filled.
+function MissionPanel({
+  mission, preview, chain, grid, onClear,
+}: {
+  mission: Mission;
+  preview: Verdict;
+  chain: number[];
+  grid: (Word | null)[];
+  onClear: () => void;
+}) {
+  const empty = chain.length === 0;
+  const chainWords = chain.map((i) => grid[i]).filter((w): w is Word => w !== null);
+
   return (
     <div
-      className="rounded-2xl px-3 py-2.5"
+      className="relative rounded-2xl px-3.5 py-3"
       style={{
         background: "var(--surface)",
         boxShadow: "0 4px 10px -3px rgba(0,0,0,0.12)",
       }}
     >
-      <div className="font-hanzi text-[14px] leading-tight" style={{ fontWeight: 700 }}>
-        {mission.prompt}
+      {/* Row 1 — prompt + Clear (clear only renders when chain has tiles) */}
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div
+            className="font-hanzi text-[15px] leading-tight"
+            style={{ fontWeight: 700 }}
+          >
+            {mission.prompt}
+          </div>
+          <div className="text-[10px] text-muted-foreground mt-0.5 leading-tight">
+            {mission.promptEn}
+          </div>
+        </div>
+        {!empty && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label="Clear chain"
+            className="press shrink-0 inline-flex items-center justify-center h-7 px-2.5 rounded-full text-[10px] uppercase tracking-[0.18em] font-extrabold text-cinnabar-deep"
+            style={{
+              background: "var(--cinnabar-soft)",
+              border: "1px solid color-mix(in srgb, var(--cinnabar) 30%, transparent)",
+            }}
+          >
+            ✕ Clear
+          </button>
+        )}
       </div>
-      <div className="text-[10px] text-muted-foreground mt-0.5 mb-2">
-        {mission.promptEn}
-      </div>
-      {/* Recipe = row of big ingredient dots, plus operators (＋)
-          between them — reads as a literal recipe formula. */}
-      <div className="flex items-center gap-1.5 mt-1.5">
+
+      {/* Row 2 — recipe dots. Same big colored "ingredient dots" the
+          old RecipeStrip used, kept verbatim because the user has
+          praised this look before. Soft-pastel when empty → solid
+          with green ✓ corner when matched. */}
+      <div className="flex items-center gap-1.5 mt-2">
         {mission.recipe.map((slot, i) => {
           const filled = !!preview.slotResults[i]?.word;
           const c = roleColor(slot.role);
@@ -627,20 +773,14 @@ function RecipeStrip({ mission, preview }: { mission: Mission; preview: Verdict 
               <span
                 className="relative inline-flex items-center justify-center font-hanzi transition-all rumble-recipe-dot"
                 style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: 999,
+                  width: 34, height: 34, borderRadius: 999,
                   background: filled ? c.base : c.soft,
                   color: filled ? "#fff" : c.deep,
-                  fontSize: 16,
-                  fontWeight: 800,
-                  lineHeight: 1,
+                  fontSize: 16, fontWeight: 800, lineHeight: 1,
                   border: filled
                     ? `2px solid ${c.deep}`
                     : `2px solid ${c.base}66`,
-                  boxShadow: filled
-                    ? `0 4px 8px -2px ${c.deep}55`
-                    : "none",
+                  boxShadow: filled ? `0 4px 8px -2px ${c.deep}55` : "none",
                   transform: filled ? "scale(1.04)" : "scale(1)",
                 }}
                 aria-label={`${lbl.en}${filled ? " filled" : ""}`}
@@ -650,115 +790,54 @@ function RecipeStrip({ mission, preview }: { mission: Mission; preview: Verdict 
                   <span
                     className="absolute -top-1 -right-1 grid place-items-center text-[8px]"
                     style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: 999,
-                      background: "var(--jade)",
-                      color: "#fff",
-                      fontWeight: 800,
+                      width: 14, height: 14, borderRadius: 999,
+                      background: "var(--jade)", color: "#fff", fontWeight: 800,
                     }}
                     aria-hidden
-                  >
-                    ✓
-                  </span>
+                  >✓</span>
                 )}
               </span>
               {i < mission.recipe.length - 1 && (
-                <span
-                  aria-hidden
-                  className="text-foreground/30 text-base font-bold leading-none"
-                >
-                  +
-                </span>
+                <span aria-hidden className="text-foreground/30 text-base font-bold leading-none">＋</span>
               )}
             </span>
           );
         })}
       </div>
+
+      {/* Row 3 — chain preview. ONLY renders when there's something
+          chained. No empty-state card. */}
+      {!empty && (
+        <div
+          className="mt-2.5 pt-2.5 flex flex-wrap gap-1.5 items-baseline"
+          style={{ borderTop: "1px dashed var(--border)" }}
+        >
+          {chainWords.map((w, i) => {
+            const isExtra = preview.extraIdxs.includes(i);
+            const c = roleColor(w.role);
+            return (
+              <span
+                key={i}
+                className="inline-flex items-baseline font-hanzi rounded-md px-1.5 py-0.5 text-base leading-none"
+                style={{
+                  fontWeight: 700,
+                  background: isExtra ? "var(--muted)" : c.soft,
+                  color: isExtra ? "var(--muted-foreground)" : c.deep,
+                }}
+              >
+                {w.hanzi}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       <style jsx>{`
         .rumble-recipe-dot {
           transition: transform 220ms cubic-bezier(0.2, 1.2, 0.3, 1),
                       background 220ms ease, border 220ms ease, box-shadow 220ms ease;
         }
       `}</style>
-    </div>
-  );
-}
-
-/**
- * Cauldron — the "Your Potion" strip. Compact list of chained tiles
- * with a slot-fill status line.
- */
-function CauldronStrip({
-  chain, grid, preview, onClear,
-}: {
-  chain: number[]; grid: (Word | null)[]; preview: Verdict; onClear: () => void; mission: Mission;
-}) {
-  const empty = chain.length === 0;
-  const words = chain.map((i) => grid[i]).filter((w): w is Word => w !== null);
-  return (
-    <div
-      className="relative rounded-2xl px-4 py-3 flex flex-col justify-center"
-      style={{
-        background: "var(--surface)",
-        boxShadow: "0 4px 10px -3px rgba(0,0,0,0.12)",
-        minHeight: 72,
-      }}
-    >
-      {/* Brush/cauldron prefix — visual cue that this is where the
-          chain accumulates, like the "Your Potion" cauldron in
-          Ratio Rumble. */}
-      <span
-        aria-hidden
-        className="absolute left-3 top-3 inline-flex items-center justify-center"
-        style={{ width: 28, height: 28, borderRadius: 8, background: "var(--foreground)", color: "var(--background)" }}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M14.06 9.02l.92.92L5.92 19H5v-.92l9.06-9.06zm3.6-6.02c-.25 0-.51.1-.7.29l-1.83 1.83 3.75 3.75 1.83-1.83a.996.996 0 0 0 0-1.41l-2.34-2.34a.98.98 0 0 0-.71-.29zm-3.6 3.19L3 17.25V21h3.75L17.81 9.94l-3.75-3.75z" />
-        </svg>
-      </span>
-      {empty ? (
-        <div className="text-[12px] text-muted-foreground italic leading-tight pl-10">
-          Drag tiles to chain →
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-1.5 items-baseline pr-12 pl-10">
-            {words.map((w, i) => {
-              const isExtra = preview.extraIdxs.includes(i);
-              const c = roleColor(w.role);
-              return (
-                <span
-                  key={i}
-                  className="inline-flex items-baseline font-hanzi rounded-md px-1.5 py-0.5 text-base leading-none"
-                  style={{
-                    fontWeight: 700,
-                    background: isExtra ? "var(--muted)" : c.soft,
-                    color: isExtra ? "var(--muted-foreground)" : c.deep,
-                  }}
-                >
-                  {w.hanzi}
-                </span>
-              );
-            })}
-          </div>
-          {/* Bigger, obvious CLEAR button — anchored top-right.
-              Replaces the previous tiny text link which the user
-              couldn't find. */}
-          <button
-            type="button"
-            onClick={onClear}
-            aria-label="Clear chain"
-            className="absolute top-2 right-2 inline-flex items-center justify-center h-7 px-2.5 rounded-full text-[10px] uppercase tracking-[0.18em] font-extrabold text-cinnabar-deep"
-            style={{
-              background: "var(--cinnabar-soft)",
-              border: "1px solid color-mix(in srgb, var(--cinnabar) 30%, transparent)",
-            }}
-          >
-            ✕ Clear
-          </button>
-        </>
-      )}
     </div>
   );
 }
@@ -988,30 +1067,56 @@ function ActionBar({
   canAttack: boolean; coins: number; damageBuff: boolean; playerHp: number;
   accent: { base: string; soft: string; deep: string };
 }) {
+  // Two-row layout — Ratio-Rumble parity. Top row is the BIG primary
+  // ATTACK button (full-width on mobile, the only thing the user is
+  // supposed to think about). Bottom row is a uniform horizontal
+  // strip: coin chip on the left, powerups packed against the right
+  // edge as fixed-size pills. The old layout crammed coin + 5 pills +
+  // Attack into a single grid which wrapped awkwardly on phones
+  // ("+Dmg x2 +xHP x0 Defuse x4" on one line, half the labels cut
+  // off — user: "the page look very unclean and bad").
   return (
-    <div className="mt-2 sm:mt-3 rounded-3xl p-2.5 sm:p-3" style={{ background: "var(--surface)", boxShadow: "0 4px 10px -3px rgba(0,0,0,0.12)" }}>
-      <div className="grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto] gap-2 items-center">
-        <div className="flex items-center gap-1.5 rounded-full bg-cinnabar-soft/60 px-3 h-9 shrink-0">
-          <span aria-hidden className="grid place-items-center w-5 h-5 rounded-full font-hanzi text-[11px]" style={{ background: "var(--cinnabar)", color: "#fff", fontWeight: 700 }}>金</span>
-          <span className="text-sm font-extrabold tabular-nums text-cinnabar-deep">{coins}</span>
+    <div
+      className="mt-2 sm:mt-3 rounded-3xl p-2.5 sm:p-3 space-y-2"
+      style={{ background: "var(--surface)", boxShadow: "0 4px 10px -3px rgba(0,0,0,0.12)" }}
+    >
+      {/* Row 1 — primary ATTACK. The only "should I tap this?" button
+          on the page. Full width on mobile, capped on desktop. */}
+      <button
+        type="button"
+        onClick={onAttack}
+        disabled={!canAttack}
+        className={`w-full h-12 px-5 rounded-full text-white text-base font-extrabold tracking-tight inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed ${canAttack ? "rumble-attack-ready" : ""}`}
+        style={{
+          background: canAttack ? accent.base : "var(--muted)",
+          color: canAttack ? "#fff" : "var(--muted-foreground)",
+          boxShadow: canAttack ? `0 5px 0 ${accent.deep}` : "none",
+        }}
+      >
+        <span className="font-hanzi text-lg leading-none" style={{ fontWeight: 700 }}>攻</span>
+        {canAttack ? "Attack" : "Chain a recipe…"}
+      </button>
+
+      {/* Row 2 — coin chip + powerups. One row, no wrapping. The chip
+          + 5 pills share a single horizontal line; on narrow screens
+          they shrink uniformly via overflow-x scroll, NOT wrap to a
+          second line that breaks the rhythm of the panel. */}
+      <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 rounded-full bg-cinnabar-soft/60 px-2.5 h-8 shrink-0">
+          <span
+            aria-hidden
+            className="grid place-items-center w-4 h-4 rounded-full font-hanzi text-[9px]"
+            style={{ background: "var(--cinnabar)", color: "#fff", fontWeight: 700 }}
+          >金</span>
+          <span className="text-[13px] font-extrabold tabular-nums text-cinnabar-deep">{coins}</span>
         </div>
-        <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap min-w-0">
+        <div className="flex items-center gap-1 flex-1 min-w-0 overflow-x-auto no-scrollbar">
           <PowerPill label="Shuffle" cost={POWERUP_COST.shuffle} onClick={onShuffle} affordable freeLabel />
           <PowerPill label="Hint" cost={POWERUP_COST.hint} onClick={onHint} affordable freeLabel />
           <PowerPill label="+Dmg" cost={POWERUP_COST.damage} onClick={onBuyDamage} affordable={coins >= POWERUP_COST.damage && !damageBuff} active={damageBuff} />
           <PowerPill label="+HP" cost={POWERUP_COST.heal} onClick={onBuyHeal} affordable={coins >= POWERUP_COST.heal && playerHp < PLAYER_MAX_HP} />
           <PowerPill label="Defuse" cost={POWERUP_COST.defuse} onClick={onBuyDefuse} affordable={coins >= POWERUP_COST.defuse} />
         </div>
-        <button type="button" onClick={onAttack} disabled={!canAttack}
-          className={`col-span-2 sm:col-span-1 mt-1 sm:mt-0 h-11 px-5 rounded-full text-white text-sm font-extrabold tracking-tight inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed ${canAttack ? "rumble-attack-ready" : ""}`}
-          style={{
-            background: canAttack ? accent.base : "var(--muted)",
-            color: canAttack ? "#fff" : "var(--muted-foreground)",
-            boxShadow: canAttack ? `0 4px 0 ${accent.deep}` : "none",
-          }}>
-          <span className="font-hanzi text-base leading-none" style={{ fontWeight: 600 }}>攻</span>
-          {canAttack ? "Attack" : "Chain a recipe…"}
-        </button>
       </div>
       <style jsx>{`
         @keyframes rumble-attack-pulse {

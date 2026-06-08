@@ -4,20 +4,28 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import InkBuddy from "@/components/InkBuddy";
 import TapHanzi from "@/components/TapHanzi";
 import { readPlacement } from "@/lib/placement";
+import {
+  useMomoThread,
+  OPENER as SHARED_OPENER,
+  type Mood,
+  type Turn,
+} from "@/lib/momo-store";
 
-type Mood = "happy" | "curious" | "thinking" | "sleepy" | "playful";
-
-type Turn = {
-  role: "user" | "assistant";
-  content: string;
-  pinyin?: string;
-  en?: string;
-  mood?: Mood;
-  ts: number;
-};
-
-const STORAGE_KEY = "ink.momo.thread.v1";
-const MAX_HISTORY = 30;
+// MomoChat is the floating-bubble chat panel. It used to manage its
+// OWN localStorage thread under `ink.momo.thread.v1` — the SAME key
+// that `lib/momo-store.ts` writes for the /momo page's Live tab. Two
+// independent state machines on one key meant whichever component
+// mounted last would clobber the other's writes, and the user
+// reported: "the momo live history is not working it's always
+// starting from zero everysingle time".
+//
+// Fix: share the `useMomoThread()` hook so there is exactly one source
+// of truth + one writer. The OPENER greeting is shown as a *visual*
+// fallback when the thread is empty (so the bubble isn't blank on
+// first open) but never persisted — clearing actually empties the
+// store, and starting a real conversation drops the greeting on its
+// own as soon as the first turn arrives.
+const OPENER_TURN: Turn = SHARED_OPENER;
 
 const MOOD_LABEL: Record<Mood, { zh: string; en: string; tint: string }> = {
   happy:    { zh: "开心", en: "Happy",   tint: "var(--jade)" },
@@ -25,15 +33,6 @@ const MOOD_LABEL: Record<Mood, { zh: string; en: string; tint: string }> = {
   thinking: { zh: "在想", en: "Thinking", tint: "var(--plum)" },
   sleepy:   { zh: "困了", en: "Sleepy",  tint: "var(--muted-foreground)" },
   playful:  { zh: "调皮", en: "Playful", tint: "var(--cinnabar)" },
-};
-
-const OPENER_TURN: Turn = {
-  role: "assistant",
-  content: "你好！我是墨墨。今天怎么样？",
-  pinyin: "Nǐ hǎo! Wǒ shì Mò Mò. Jīn tiān zěn me yàng?",
-  en: "Hi! I'm Mò Mò. How's today?",
-  mood: "happy",
-  ts: 0,
 };
 
 // ============ Speech recognition (browser) ============
@@ -152,43 +151,35 @@ async function speak(text: string) {
 
 export default function MomoChat({ compact = false }: { compact?: boolean } = {}) {
   const [mounted, setMounted] = useState(false);
-  const [thread, setThread] = useState<Turn[]>([]);
+  // Shared store — same source of truth as the /momo Live + History
+  // tabs. Persistence (localStorage + cross-tab `ink:momo-thread`
+  // events) lives in `lib/momo-store.ts`; we just consume the hook.
+  const { thread: storedThread, appendTurn, clearThread } = useMomoThread();
   const [input, setInput] = useState("");
   const [waiting, setWaiting] = useState(false);
   const [mood, setMood] = useState<Mood>("curious");
   const scrollRef = useRef<HTMLDivElement>(null);
   const speech = useSpeechRecognition();
 
+  // Visual thread = stored turns, OR the static greeting when the
+  // user has never spoken to Mò Mò. The greeting is NOT persisted, so
+  // the moment a real turn arrives, this collapses to just the stored
+  // history.
+  const thread: Turn[] = storedThread.length === 0 ? [OPENER_TURN] : storedThread;
+
   useEffect(() => {
     setMounted(true);
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Turn[];
-        if (Array.isArray(parsed) && parsed.length) {
-          setThread(parsed);
-          const lastBot = [...parsed]
-            .reverse()
-            .find((t) => t.role === "assistant" && t.mood);
-          if (lastBot?.mood) setMood(lastBot.mood);
-          return;
-        }
-      }
-    } catch {}
-    setThread([OPENER_TURN]);
-    setMood("happy");
+    // Set initial mood from the last assistant turn (if any).
+    const lastBot = [...storedThread]
+      .reverse()
+      .find((t) => t.role === "assistant" && t.mood);
+    if (lastBot?.mood) setMood(lastBot.mood);
+    else setMood("happy");
+    // We only want this to run on mount — re-syncing mood on every
+    // storedThread change would override the in-flight thinking/etc.
+    // moods set by send().
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Persist
-  useEffect(() => {
-    if (!mounted) return;
-    try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(thread.slice(-MAX_HISTORY)),
-      );
-    } catch {}
-  }, [thread, mounted]);
 
   // Auto-scroll
   useEffect(() => {
@@ -215,8 +206,12 @@ export default function MomoChat({ compact = false }: { compact?: boolean } = {}
         content: trimmed,
         ts: Date.now(),
       };
-      const nextThread = [...thread, userTurn];
-      setThread(nextThread);
+      // Build the outgoing API payload from the *real* stored thread —
+      // not from the visual `thread` which may still include the
+      // unpersisted OPENER_TURN greeting. We don't want to send the
+      // greeting as if it were chat context.
+      const nextThread = [...storedThread, userTurn];
+      appendTurn(userTurn);
       setInput("");
       speech.setTranscript("");
       setWaiting(true);
@@ -245,43 +240,42 @@ export default function MomoChat({ compact = false }: { compact?: boolean } = {}
           en: string;
           mood: Mood;
         };
-        const botTurn: Turn = {
+        appendTurn({
           role: "assistant",
           content: reply.hanzi,
           pinyin: reply.pinyin,
           en: reply.en,
           mood: reply.mood,
           ts: Date.now(),
-        };
-        setThread((t) => [...t, botTurn]);
+        });
         setMood(reply.mood);
         // Speak immediately
         void speak(reply.hanzi);
       } catch (e) {
-        const errTurn: Turn = {
+        appendTurn({
           role: "assistant",
           content: "（墨墨好像走神了。再说一次？）",
           en:
             e instanceof Error ? e.message : "Mò Mò drifted off. Try again?",
           mood: "sleepy",
           ts: Date.now(),
-        };
-        setThread((t) => [...t, errTurn]);
+        });
         setMood("sleepy");
       } finally {
         setWaiting(false);
       }
     },
-    [thread, waiting, speech],
+    [storedThread, waiting, speech, appendTurn],
   );
 
   const reset = () => {
     if (!confirm("Clear your chat with 墨墨? Mò Mò will forget everything.")) return;
-    setThread([OPENER_TURN]);
+    // Empties the shared store (which writes [] to localStorage and
+    // fires `ink:momo-thread` so the /momo tabs update too). The
+    // OPENER greeting reappears automatically because `thread` falls
+    // back to it when storedThread is empty.
+    clearThread();
     setMood("happy");
-    try {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } catch {}
   };
 
   const toggleMic = useCallback(() => {

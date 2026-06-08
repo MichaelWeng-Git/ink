@@ -24,21 +24,37 @@ export default function AccountChip({ showName = true }: { showName?: boolean })
   const pathname = usePathname() ?? "";
   const [mounted, setMounted] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  // See AccountCard / AuthMenu — distinguish "haven't asked yet" from
+  // "asked, got null". Without this, the "Sign in" pill flashes on
+  // every mount before Supabase resolves the session.
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-    if (!isSupabaseConfigured()) return;
+    if (!isSupabaseConfigured()) {
+      setLoaded(true);
+      return;
+    }
     const supabase = getSupabase();
-    if (!supabase) return;
-    supabase.auth.getUser().then(({ data }) => setUser(data.user ?? null));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) =>
-      setUser(session?.user ?? null),
-    );
+    if (!supabase) {
+      setLoaded(true);
+      return;
+    }
+    supabase.auth.getUser().then(({ data }) => {
+      setUser(data.user ?? null);
+      setLoaded(true);
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+      setUser(session?.user ?? null);
+      setLoaded(true);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  // SSR placeholder — keeps layout stable across hydration.
-  if (!mounted) {
+  // SSR placeholder — keeps layout stable across hydration. Also
+  // covers the post-mount window before Supabase has answered, so
+  // we never flash the "Sign in" pill at a signed-in user.
+  if (!mounted || !loaded) {
     return <div className="w-9 h-9 rounded-full bg-muted" aria-hidden />;
   }
 

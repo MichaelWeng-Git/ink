@@ -465,6 +465,26 @@ function IntroScreen({ best, onBegin }: { best: number; onBegin: () => void }) {
         >
           Begin investigation →
         </button>
+
+        {/* Ear-only mode entry — added per user request "Tone Sleuth
+            没有听音模式". The pure ear-training game (hear syllable
+            → pick 1/2/3/4 tone) already exists at /practice/pinyin
+            via the ToneDrill component; here we just surface it as
+            an alternative game path so the Sleuth player can opt
+            into harder ear-only training without leaving the game
+            section's mental model. */}
+        <a
+          href="/practice/pinyin"
+          className="press mt-3 inline-flex items-center gap-2 h-10 px-5 rounded-full text-[13px] font-extrabold tracking-tight transition-colors"
+          style={{
+            background: "transparent",
+            color: "rgba(255,255,255,0.9)",
+            border: "1.5px solid rgba(255,255,255,0.28)",
+          }}
+        >
+          <span aria-hidden style={{ fontSize: 14 }}>🔊</span>
+          Ear-only mode (no pinyin)
+        </a>
       </div>
     </div>
   );

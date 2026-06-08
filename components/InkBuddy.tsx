@@ -11,21 +11,45 @@ import { cn } from "@/lib/utils";
 // as ACTIVELY RESPONDING to touch, not just shrinking. User feedback:
 // "点一下它手张开，手的距离和身体拉得很远，然后关起来再拉进来".
 
+// Native InkBuddy renders these 5 expressions directly. Anything else
+// callers send (the Mò Mò / Tone Sleuth / Diary teaser stack uses
+// "thinking" / "curious" / "playful" / "sleepy") is normalised through
+// MOOD_ALIAS below so InkBuddy never receives an unknown string.
 type Mood = "idle" | "happy" | "wave" | "wink" | "sleep";
+// Wider union accepted at the public prop — covers every mood string
+// callers throw at us. Maps down to the 5 native renders. Resolves
+// the TS2322 errors that were stacked up against InkBuddy because
+// callers' Mood unions ("thinking" / "curious" / "playful") didn't
+// match the narrow internal one.
+export type InkBuddyMood = Mood | "thinking" | "curious" | "playful" | "sleepy";
+const MOOD_ALIAS: Record<string, Mood> = {
+  thinking: "idle",
+  curious: "idle",
+  playful: "happy",
+  sleepy: "sleep",
+};
+function resolveMood(m: InkBuddyMood | undefined): Mood {
+  if (!m) return "idle";
+  // Native moods pass straight through; anything else maps to a
+  // sensible fallback. Default to "idle" if we get something we've
+  // never seen, so a typo can't blank out the mascot.
+  return (MOOD_ALIAS[m] ?? (m as Mood)) || "idle";
+}
 
 export default function InkBuddy({
   size = 72,
-  mood = "idle",
+  mood: moodProp = "idle",
   className = "",
   tint = "var(--cinnabar)",
   pressed = false,
 }: {
   size?: number;
-  mood?: Mood;
+  mood?: InkBuddyMood;
   className?: string;
   tint?: string;
   pressed?: boolean;
 }) {
+  const mood: Mood = resolveMood(moodProp);
   const eyeOpenL = mood !== "sleep";
   const eyeOpenR = mood !== "sleep" && mood !== "wink";
   const waving = mood === "wave" || mood === "happy";

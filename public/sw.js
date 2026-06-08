@@ -1,69 +1,117 @@
 // ────────────────────────────────────────────────────────────────────
-// SELF-DESTRUCT SERVICE WORKER
+// CONSERVATIVE OFFLINE-CAPABLE SW (v2)
 //
-// The previous version of this file installed a network-first cache
-// that, on iOS PWA in standalone mode, appears to be triggering the
-// "This page couldn't load" error on every navigation. Until we can
-// confirm the exact iOS bug, this version of sw.js exists solely to
-// UNINSTALL any SW that's already on the user's device.
+// History: v1 was a "network-first for everything" SW that broke iOS
+// PWA navigation ("This page couldn't load" every nav). v1.5 was a
+// self-destruct stub.
 //
-// What it does:
-//   1. install        → skip the waiting room, activate immediately
-//   2. activate       → claim all clients, delete every cache, unregister
-//                       self. After this, the PWA behaves like there was
-//                       never a service worker at all.
-//   3. fetch          → no listener. Browser falls back to default
-//                       network behavior. (We can't "passively" intercept
-//                       and pass through; once a fetch listener is
-//                       registered, every fetch goes through it. Better
-//                       to just not register.)
+// v2 is intentionally minimal — the smallest SW that adds value
+// without risk of repeating the iOS disaster:
 //
-// Once activated this file calls `registration.unregister()`. The
-// browser drops the SW after the next page load. Subsequent visits
-// the browser will fetch /sw.js fresh (which is THIS file again), it'll
-// unregister again — harmless until SwRegister.tsx stops registering it.
+//   • Navigation requests (HTML)      → ALWAYS network. Never cached.
+//                                       This is the line v1 crossed.
+//   • API routes (/api/*)             → ALWAYS network. Auth, Mò Mò,
+//                                       Lens, etc. must not be cached.
+//   • Same-origin static assets       → cache-first with network
+//     (.js, .css, .woff2, images,       fallback. Hashed filenames
+//     manifest.json)                    mean updates are automatic.
+//   • Cross-origin                    → pass-through, never touch.
+//
+// Cache versioning: bump CACHE_NAME when you ship a deploy that has
+// to invalidate everything. Old caches are deleted on activate.
+//
+// To enable: wire <SwRegister /> into app/layout.tsx. v2 ships as a
+// no-op file until that happens (browsers only run SWs that get
+// registered).
 // ────────────────────────────────────────────────────────────────────
 
-self.addEventListener("install", () => {
+const CACHE_NAME = "ink-static-v2";
+
+// File extensions / patterns we are willing to cache. Everything else
+// stays untouched. Conservative on purpose — if it's not in this list,
+// the browser handles it.
+const STATIC_EXTENSIONS = /\.(?:js|css|woff2?|ttf|otf|png|jpg|jpeg|webp|svg|ico|gif|json)$/i;
+
+self.addEventListener("install", (event) => {
+  // No precache — too easy to get wrong (hash a stale URL → install
+  // fails → SW never activates). Caching happens lazily as the user
+  // browses. Skip waiting so an updated SW takes over the next nav.
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      try {
-        await self.clients.claim();
-        // Nuke every cache we ever created.
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-        // Unregister so we don't intercept future fetches.
-        await self.registration.unregister();
-        // Reload all controlled clients so they get a fresh (un-SW) page.
-        const clients = await self.clients.matchAll({ type: "window" });
-        for (const c of clients) {
-          try {
-            // c.navigate works in modern browsers; iOS Safari supports it
-            // since 14. If it throws we still unregistered above — next
-            // hard reload will be clean.
-            // @ts-ignore
-            if (typeof c.navigate === "function") c.navigate(c.url);
-          } catch {}
-        }
-      } catch {}
+      // Delete any caches that aren't us. Covers v1.x leftovers AND
+      // future version bumps.
+      const keys = await caches.keys();
+      await Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)),
+      );
+      await self.clients.claim();
     })(),
   );
 });
 
-// Passthrough fetch listener. Strictly speaking, omitting fetch
-// makes the SW transparent to navigation. But some iOS Safari versions
-// in PWA standalone mode show "page couldn't load" if a SW is registered
-// without ANY fetch listener — they treat the absence as a broken SW.
-// This explicit no-op listener tells the platform "I'm here and healthy,
-// just defer everything to the network."
-//
-// We DO NOT call event.respondWith — that's the line that would make
-// the SW actually intercept. Without it, the browser handles the fetch
-// using its own cache + network logic, exactly as if no SW existed.
-self.addEventListener("fetch", () => {
-  // intentional no-op
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+
+  // 1. Never touch non-GET — POST/PUT/DELETE are mutations.
+  if (request.method !== "GET") return;
+
+  // 2. Never touch navigation / HTML. v1 broke iOS by doing this.
+  //    Letting the browser handle navigation is the safe default.
+  if (request.mode === "navigate") return;
+
+  let url;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return; // malformed URL — let browser handle it
+  }
+
+  // 3. Same-origin only. Don't try to cache CDN / Supabase / Anthropic
+  //    responses — different cache semantics, possible CORS pitfalls,
+  //    and we don't gain much.
+  if (url.origin !== self.location.origin) return;
+
+  // 4. Never cache API responses. Auth state + LLM streams must never
+  //    be served from cache.
+  if (url.pathname.startsWith("/api/")) return;
+
+  // 5. Static assets only. If the pathname doesn't match a static
+  //    extension we know how to cache, get out of the way.
+  if (!STATIC_EXTENSIONS.test(url.pathname)) return;
+
+  // Cache-first with network fallback. Network failures fall back to
+  // whatever's in the cache. Successful network responses are mirrored
+  // into the cache for next time.
+  event.respondWith(
+    (async () => {
+      try {
+        const cache = await caches.open(CACHE_NAME);
+        const cached = await cache.match(request);
+        if (cached) {
+          // Refresh in the background — stale-while-revalidate-lite.
+          // Don't block the response on this.
+          event.waitUntil(
+            fetch(request)
+              .then((res) => {
+                if (res && res.ok) cache.put(request, res.clone());
+              })
+              .catch(() => {}),
+          );
+          return cached;
+        }
+        const res = await fetch(request);
+        if (res && res.ok) cache.put(request, res.clone());
+        return res;
+      } catch {
+        // Network failed AND nothing in cache — let it propagate.
+        // The browser will show its native offline page; we don't try
+        // to be cleverer than that.
+        return Response.error();
+      }
+    })(),
+  );
 });
