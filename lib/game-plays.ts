@@ -34,11 +34,34 @@ export function recordPlay(id: string): void {
     p[id] = (p[id] ?? 0) + 1;
     localStorage.setItem(KEY, JSON.stringify(p));
     window.dispatchEvent(new Event(EVT));
-    // Reward: +3 coins per play, capped at 30/day so the user can't
-    // farm by tapping a game tile in a loop. Dynamic import keeps
-    // game-plays.ts from depending on wallet.ts at module-load.
-    void import("@/lib/wallet").then((m) => m.creditCoinsCapped(3, "gamePlay", 30)).catch(() => {});
+    // Coin credit MOVED to recordPlayCompletion() below. User reported:
+    // "为什么我随便进一个游戏，还没开始玩，在结算页面就给我三个金币？
+    //  应该是玩好之后再给才对". Tapping a tile to OPEN a game no longer
+    // pays. Coins now arrive when the game's done-screen calls
+    // recordPlayCompletion(id).
   } catch {}
+}
+
+/**
+ * Credit the "you finished a play session" reward. Each game's done /
+ * end screen should call this with its own id. Reuses the existing
+ * "gamePlay" daily cap (30 coins/day) so the user still can't farm by
+ * speed-running 20 games in a row. Idempotent against the cap; safe
+ * to call from useEffect inside the done screen — once the cap is hit
+ * it's a no-op.
+ */
+export function recordPlayCompletion(id: string): void {
+  if (typeof window === "undefined") return;
+  void import("@/lib/wallet")
+    .then((m) => m.creditCoinsCapped(3, "gamePlay", 30))
+    .catch(() => {});
+  // Reuse the play counter event so subscribers can refresh their
+  // "you've played N times" stats based on completions, not opens.
+  try { window.dispatchEvent(new Event(EVT)); } catch {}
+  // We deliberately do NOT bump the per-game counter again — opens
+  // already did that. Counting completions separately would risk
+  // double-counting on the games that already call recordPlay.
+  void id;
 }
 
 /** Sync support — get all plays as a plain object. */

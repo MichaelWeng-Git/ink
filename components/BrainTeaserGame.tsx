@@ -10,6 +10,7 @@ import {
   hapticTriumph,
 } from "@/lib/haptic";
 import { BRAIN_TEASERS } from "@/lib/games/brain-teaser-data";
+import { recordPlayCompletion } from "@/lib/game-plays";
 
 /**
  * Brain Teaser · 脑筋急转弯 — its own chassis, not the QuizGame skin.
@@ -119,6 +120,10 @@ export default function BrainTeaserGame() {
     if (idx + 1 >= total) {
       hapticTriumph();
       setPhase("done");
+      // Pay the play-completion reward only when the user actually
+      // finishes the session — tapping into the game and bouncing
+      // out no longer credits coins. Daily cap enforced by wallet.
+      recordPlayCompletion("brain-teaser");
       return;
     }
     hapticTap();

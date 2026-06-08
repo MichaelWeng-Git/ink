@@ -409,14 +409,17 @@ export default function InkRumble() {
       style={{
         background: "var(--background)",
         minHeight: "100dvh",
-        // Safe-area top — the global mobile header is hidden on
-        // /ink-rumble now (AppShell flagged it fullscreen), so the
-        // page is responsible for keeping the Back button clear of
-        // the iOS Dynamic Island / notch.
-        paddingTop: "max(env(safe-area-inset-top, 0px), 8px)",
+        // Safe-area top — was max(env, 8px). User reported the Back
+        // button still touched the Dynamic Island; on iPhone 14 Pro+
+        // the env inset is ~47px which SHOULD clear it, but with the
+        // button itself starting at the very top of the padded area
+        // there was no visual breathing room and 灵动岛 felt right on
+        // top of it. Bumped to max(env, 24px) + extra mt-2 below so
+        // the chip has air around it on every device.
+        paddingTop: "max(env(safe-area-inset-top, 0px), 24px)",
       }}
     >
-    <div className="mx-auto max-w-xl px-2 sm:px-3 py-2 sm:py-3 fade-up">
+    <div className="mx-auto max-w-xl px-2 sm:px-3 pt-2 sm:pt-3 pb-2 sm:pb-3 fade-up">
     {/* Top row — proper cinnabar BackButton (replaces the tiny grey
         "Quit" text that lived inside the dark VsStrip). User
         screenshot showed the battle had no visible back affordance —
@@ -431,7 +434,11 @@ export default function InkRumble() {
         Shuffle / Hint which are the real focal points. Removed the
         chunky 4px hard ledge for a softer 2px drop so it doesn't
         read like a "primary action". */}
-    <div className="mb-2">
+    {/* mt-3 gives the Back chip explicit air under the Dynamic Island
+        on top of the safe-area inset. Without this extra margin the
+        chip sat flush against the island even when the inset was
+        respected. User: "现在的返回键太靠上了，都挡到我的灵动岛了". */}
+    <div className="mt-3 mb-2">
       <button
         type="button"
         onClick={() => { hapticTap(); setQuitOpen(true); }}

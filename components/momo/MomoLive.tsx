@@ -461,11 +461,10 @@ export default function MomoLive() {
           secondary affordance — small grey text, doesn't compete with
           the mascot. */}
       {!typeMode && (
-        // "or type" chip — was 11px uppercase grey link, user
-        // reported it was almost invisible after the "Ask anything"
-        // primary button got deleted. Now a proper pill (still
-        // clearly secondary — outlined, no fill, no hard ledge —
-        // but big enough to find without squinting).
+        // Type button — honey/cinnabar Duolingo-style 3D pill.
+        // User: "上次那个 type 的黄色不是做得挺好的吗，现在为什么又
+        // 没了？" + "你直接搞成 type 就好了". Restored the 4px hard
+        // ledge tactile feel and dropped the "or" prefix.
         <button
           type="button"
           onClick={() => {
@@ -477,16 +476,15 @@ export default function MomoLive() {
               }, 50);
             });
           }}
-          className="press mt-3 inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-[13px] font-extrabold tracking-tight transition-colors"
+          className="press mt-3 inline-flex items-center justify-center gap-1.5 h-11 px-6 rounded-full text-white text-sm font-extrabold tracking-tight"
           style={{
-            background: "var(--surface)",
-            color: "var(--foreground)",
-            border: "1.5px solid var(--border)",
+            background: "var(--cinnabar)",
+            boxShadow: "0 4px 0 var(--cinnabar-deep)",
           }}
           aria-label="Type instead of voice"
         >
           <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>✎</span>
-          or type
+          Type
         </button>
       )}
 
@@ -649,17 +647,25 @@ function MuteToggle() {
       }}
       aria-pressed={muted}
       aria-label={muted ? "Unmute Mò Mò's voice" : "Mute Mò Mò's voice"}
-      className="press absolute z-10 grid place-items-center transition-colors"
+      // User: "建议把它做成黄色的，有那种真实按钮的感觉". Solid
+      // honey/cinnabar pill with 4px hard ledge — same tactile feel
+      // as the Duolingo CTA buttons. Pressed (muted) state uses the
+      // deep tone + an inset shadow so it reads as "pushed in".
+      className="press absolute z-10 grid place-items-center"
       style={{
-        top: 6,
-        right: 8,
-        width: 36,
-        height: 36,
+        top: 8,
+        right: 10,
+        width: 40,
+        height: 40,
         borderRadius: 999,
-        background: muted ? "var(--muted)" : "var(--surface)",
-        color: muted ? "var(--muted-foreground)" : "var(--foreground)",
-        border: "1.5px solid var(--border)",
-        boxShadow: "0 4px 10px -4px rgba(13,17,36,0.18)",
+        background: muted ? "var(--cinnabar-deep)" : "var(--cinnabar)",
+        color: "#fff",
+        border: "none",
+        boxShadow: muted
+          ? "0 1px 0 var(--cinnabar-deep), inset 0 2px 4px rgba(0,0,0,0.25)"
+          : "0 4px 0 var(--cinnabar-deep)",
+        transform: muted ? "translateY(2px)" : "translateY(0)",
+        transition: "transform 80ms ease-out, box-shadow 80ms ease-out",
       }}
     >
       {muted ? (

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { generatePuzzle, nextSeed, type Puzzle } from "@/lib/idiom-fill";
 import { giftKindLabel } from "@/lib/daily-gift";
+import { recordPlayCompletion } from "@/lib/game-plays";
 
 type Stage = "playing" | "revealed";
 
@@ -47,6 +48,14 @@ export default function IdiomFill() {
       setSplash((s) => s + 1);
     } else {
       setCombo(0);
+    }
+    // Idiom Fill is endless — pay the play-completion reward every
+    // 5 puzzles answered as a milestone (still hits the daily cap).
+    // Without this, tapping the tile to OPEN paid before; entering
+    // and not answering pays nothing now, which is the right move.
+    const newTotal = score.total + 1;
+    if (newTotal > 0 && newTotal % 5 === 0) {
+      recordPlayCompletion("idiom-fill");
     }
   };
 

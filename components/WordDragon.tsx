@@ -17,6 +17,7 @@ import {
   hapticTriumph,
 } from "@/lib/haptic";
 import { rateWord, logMistake } from "@/lib/progress";
+import { recordPlayCompletion } from "@/lib/game-plays";
 
 /**
  * Word Dragon · 词龙 — continuous-motion Snake with Chinese words as
@@ -137,6 +138,21 @@ export default function WordDragon() {
   // Body samples in state so React can render them; the live head is
   // tracked in refs (60fps writes would tank React if we used state).
   const [body, setBody] = useState<Pt[]>(startBody);
+
+  // Play-completion coin reward — credited the first time the round
+  // truly ends (any "ended" reason OR a "cleared" level). Without
+  // this guard the wallet got hit every render after status flipped.
+  // Per-session ref so a new round can earn again on next end.
+  const completedRewardRef = useRef(false);
+  useEffect(() => {
+    if ((status === "ended" || status === "cleared") && !completedRewardRef.current) {
+      completedRewardRef.current = true;
+      recordPlayCompletion("word-dragon");
+    }
+    if (status === "ready") {
+      completedRewardRef.current = false;
+    }
+  }, [status]);
 
   // Live physics — written every frame, never via setState.
   const headRef = useRef<Pt>({ x: W / 4 + (INITIAL_LEN - 1) * BODY_SAMPLE, y: H / 2 });

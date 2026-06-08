@@ -10,6 +10,7 @@ import {
 } from "@/lib/tone-sleuth";
 import { readPlacement } from "@/lib/placement";
 import { hapticTap, hapticSuccess, hapticError } from "@/lib/haptic";
+import { recordPlayCompletion } from "@/lib/game-plays";
 import { Search } from "lucide-react";
 
 /**
@@ -169,6 +170,9 @@ export default function ToneSleuth() {
         } catch {}
       }
       setMode("caseDone");
+      // Pay the play-completion reward (capped daily). Was firing on
+      // tile-tap before — now only when the case actually finishes.
+      recordPlayCompletion("tone-sleuth");
     } else {
       setCaseIdx((i) => i + 1);
       setSeed(nextSeed());
