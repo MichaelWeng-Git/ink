@@ -362,19 +362,20 @@ export function resolvePool(mission: Mission): Word[] {
 
 // ─── Grid (Ratio Rumble drag-to-connect board) ─────────────────────
 
-// 5 × 5 = 25 cells. Was 4×4 (user: "这 16 个词太少了"). Now bigger
-// pool: more decoys to weed through, more recipe variety, and we
-// intentionally leave a few cells null so the layout doesn't read as
-// a perfect square — per "可以穿插着来，不一定需要摆成一个正方形".
+// 5 × 5 = 25 cells, ALL filled. Was 4×4 (user: "这 16 个词太少了").
+// Earlier we punched 3 random null gaps in to give a "scattered"
+// feel, but user later asked for the Ratio-Rumble look: "为什么它
+// 有些空格都没有字啊？你就把它做成跟 Ratio Rumble 一模一样的格式".
+// Solid 5×5 grid now — every cell carries a word.
 export const GRID_COLS = 5;
 export const GRID_ROWS = 5;
 export const GRID_SIZE = GRID_COLS * GRID_ROWS; // 25 cells
 
-// Number of intentional gaps scattered through the grid. Gives the
-// staggered "doesn't look like a square" feel; also creates natural
-// chain dead-ends so the player has to plan routes. With 5×5=25 the
-// remaining playable count after gaps is ~21-23 tiles.
-const GAP_CELLS = 3;
+// GAP_CELLS used to be 3 (intentional irregular layout). Now 0 —
+// Ratio-Rumble-style full grid. Kept the constant + name so other
+// code that walks it (chain validators, hint logic) doesn't need
+// to special-case "no gaps".
+const GAP_CELLS = 0;
 
 /** Build the playing grid for a mission. Fills cells with the
  *  mission's pool, padding with additional decoy tiles drawn from the
