@@ -10,6 +10,7 @@ import { buildLessonSession, type Exercise } from "@/lib/lesson-session";
 import { rateWord, setLessonProgress, setQuizResult, logMistake, lessonMastery } from "@/lib/progress";
 import { recordActivity } from "@/lib/streak";
 import { creditLessonCompletion, type LessonRewardResult } from "@/lib/wallet";
+import { markLessonToday } from "@/lib/notifications";
 import { speak } from "@/lib/speak";
 import { splitPinyin, toneColor } from "@/lib/pinyin";
 import TapHanzi from "@/components/TapHanzi";
@@ -156,6 +157,10 @@ export default function LessonSession({
     // Light up the streak — finishing a lesson counts as today's
     // study activity. Multiple lessons same day = same streak day.
     recordActivity();
+    // Tell the streak-reminder heartbeat the user practiced today —
+    // suppresses the "your streak is at risk" notification that would
+    // otherwise fire at 19:00.
+    markLessonToday();
     // Award lesson-completion coins. Idempotent inside the wallet
     // module: first clear earns 10-20 (accuracy-scaled), replays
     // earn 2 once per day per lesson. Result lives in component
@@ -1054,7 +1059,19 @@ function DoneView({
       if (t < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      // Clear the global coin-toast suppress flag on unmount —
+      // prevents the 4-s setTimeout window from accidentally silencing
+      // later earns if the user navigates away from /lesson before
+      // the timer fires. User: "the suppress flag could leak".
+      if (typeof window !== "undefined") {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (window as any).__inkSuppressCoinToast = false;
+        } catch {}
+      }
+    };
   }, [pct]);
   return (
     <div

@@ -13,6 +13,13 @@ import { readWork } from "@/lib/work-state";
 import ThemeSwitcher from "@/components/ThemeSwitcher";
 import HanziFontSwitcher from "@/components/HanziFontSwitcher";
 import ToggleRow from "@/components/ui/ToggleRow";
+import { isTtsMuted, setTtsMuted } from "@/lib/speak";
+import {
+  getPermission as getNotifPermission,
+  requestPermission as requestNotifPermission,
+  isSupported as notifsSupported,
+} from "@/lib/notifications";
+import { getPref, setPref } from "@/lib/settings";
 
 type Minutes = 5 | 10 | 20 | 30;
 
@@ -31,12 +38,19 @@ export default function SettingsRoot() {
   const [minutes, setMinutes] = useState<Minutes>(10);
   const [importMsg, setImportMsg] = useState<string | null>(null);
   const [showDelete, setShowDelete] = useState(false);
+  const [showReset, setShowReset] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ttsMuted, setTtsMutedState] = useState(false);
+  const [notifState, setNotifState] = useState<"default" | "granted" | "denied" | "unsupported">(
+    "default",
+  );
 
   // Auth
   useEffect(() => {
     setMounted(true);
     setMinutes(getOnboarding()?.minutesPerDay ?? 10);
+    setTtsMutedState(isTtsMuted());
+    setNotifState(notifsSupported() ? getNotifPermission() : "unsupported");
     if (!isSupabaseConfigured()) return;
     const supabase = getSupabase();
     if (!supabase) return;
@@ -226,15 +240,37 @@ export default function SettingsRoot() {
       <Section title="Notifications">
         <div className="divide-y divide-border/60">
           <ToggleRow
-            prefKey="notifs"
             label="Daily reminder"
-            sub="Get a nudge to keep your streak alive."
+            sub={
+              notifState === "denied"
+                ? "Blocked in your browser settings — enable Notifications for Ink there to turn this on."
+                : notifState === "unsupported"
+                  ? "This browser can't show notifications."
+                  : "Streak nudge after 7pm if you haven't practiced yet."
+            }
+            value={notifState === "granted" && mounted && getPref("notifs")}
+            onChange={async (next) => {
+              if (notifState === "unsupported" || notifState === "denied") return;
+              if (next) {
+                // Ask for the OS-level permission first; only flip the
+                // pref if the user grants. Otherwise leaving the
+                // toggle "on" while permission is "default" creates a
+                // lie ("I told it yes, it never nudged me").
+                const result = await requestNotifPermission();
+                setNotifState(result);
+                if (result === "granted") setPref("notifs", true);
+              } else {
+                setPref("notifs", false);
+              }
+            }}
           />
         </div>
-        <div className="text-[11px] text-muted-foreground mt-2 italic">
-          Web push is wiring up — your toggle is saved and we&apos;ll
-          honor it once permissions are live.
-        </div>
+        {notifState === "default" && (
+          <div className="text-[11px] text-muted-foreground mt-2 italic">
+            We&apos;ll only ping you once a day, after 7pm, and only if your
+            streak is at risk.
+          </div>
+        )}
       </Section>
 
       {/* ─── SOUNDS & HAPTICS ─────────────────────────────────────── */}
@@ -244,6 +280,15 @@ export default function SettingsRoot() {
             prefKey="sounds"
             label="Sound effects"
             sub="Soft chimes for correct / wrong / streak."
+          />
+          <ToggleRow
+            label="Mute pronunciation"
+            sub="Stop speaking new words out loud."
+            value={ttsMuted}
+            onChange={(next) => {
+              setTtsMuted(next);
+              setTtsMutedState(next);
+            }}
           />
           <ToggleRow
             prefKey="haptics"
@@ -333,9 +378,9 @@ export default function SettingsRoot() {
       </Section>
 
       {/* ─── DANGER ZONE — all destructive actions grouped ──────── */}
-      {user && (
-        <Section title="Danger zone">
-          <div className="flex flex-wrap gap-2">
+      <Section title="Danger zone">
+        <div className="flex flex-wrap gap-2">
+          {user && (
             <button
               type="button"
               onClick={signOut}
@@ -343,6 +388,15 @@ export default function SettingsRoot() {
             >
               Sign out
             </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowReset(true)}
+            className="press inline-flex items-center justify-center h-11 px-5 rounded-full bg-background border-2 border-border text-sm font-bold hover:border-foreground/40 transition"
+          >
+            Reset progress
+          </button>
+          {user && (
             <button
               type="button"
               onClick={() => setShowDelete(true)}
@@ -350,13 +404,14 @@ export default function SettingsRoot() {
             >
               Delete account
             </button>
-          </div>
-          <div className="text-[11px] text-muted-foreground mt-3">
-            Sign out keeps your progress on this device. Delete erases
-            everything everywhere and can&apos;t be undone.
-          </div>
-        </Section>
-      )}
+          )}
+        </div>
+        <div className="text-[11px] text-muted-foreground mt-3">
+          Reset wipes lessons + streak on this device but keeps your
+          account. Delete erases everything everywhere and can&apos;t be
+          undone.
+        </div>
+      </Section>
 
       {/* ─── DELETE CONFIRM ───────────────────────────────────────── */}
       {showDelete && (
@@ -367,8 +422,36 @@ export default function SettingsRoot() {
           onConfirm={deleteAccount}
         />
       )}
+
+      {/* ─── RESET PROGRESS CONFIRM ───────────────────────────────── */}
+      {showReset && (
+        <ResetProgressDialog
+          onCancel={() => setShowReset(false)}
+          onConfirm={resetProgress}
+        />
+      )}
     </div>
   );
+
+  // ─── Reset progress — wipes lessons + streak locally, keeps account.
+  // Cloud sync will repopulate the next time the user practices, so
+  // this is "start over on this device" not "delete my data forever".
+  function resetProgress() {
+    try {
+      const KEEP = new Set([
+        "ink.onboarding.v1",
+        "ink.placement.v1",
+      ]);
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i++) {
+        const k = window.localStorage.key(i);
+        if (!k) continue;
+        if (k.startsWith("ink.") && !KEEP.has(k)) toRemove.push(k);
+      }
+      toRemove.forEach((k) => window.localStorage.removeItem(k));
+    } catch {}
+    window.location.href = "/today";
+  }
 }
 
 // ─── small subcomponents ────────────────────────────────────────────
@@ -400,6 +483,62 @@ function Row({
       </div>
       <div className="text-sm font-semibold break-all">{value}</div>
       {sub && <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>}
+    </div>
+  );
+}
+
+function ResetProgressDialog({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-[60] grid place-items-center px-5 fade-in"
+      style={{ background: "rgba(20,20,30,0.55)" }}
+      onClick={onCancel}
+    >
+      <div
+        className="card-float-lg w-full max-w-md rounded-3xl bg-surface p-6 sm:p-7"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          aria-hidden
+          className="mx-auto mb-3 grid place-items-center w-12 h-12 rounded-full bg-cinnabar-soft text-cinnabar-deep font-hanzi text-2xl"
+          style={{ fontWeight: 700 }}
+        >
+          重
+        </div>
+        <h2 className="text-xl font-extrabold tracking-tight text-center mb-1.5">
+          Reset your progress?
+        </h2>
+        <p className="text-sm text-muted-foreground leading-relaxed text-center mb-5">
+          This clears every lesson, streak day, mistake, and wallet coin on
+          this device. Your account, sign-in, and onboarding answers stay.
+          If you&apos;re signed in, the cloud copy will restore on your next
+          practice — use Delete account if you want it gone everywhere.
+        </p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="h-11 rounded-full bg-foreground text-background text-sm font-extrabold tracking-tight hover:brightness-110 transition"
+          >
+            Keep
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="h-11 rounded-full bg-cinnabar text-white text-sm font-extrabold tracking-tight hover:brightness-110 transition"
+          >
+            Reset
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

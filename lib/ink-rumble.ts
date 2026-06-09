@@ -424,20 +424,50 @@ export function buildGrid(mission: Mission): (Word | null)[] {
   return out;
 }
 
-/** True if two grid indices are within 1 cell — INCLUDING diagonals.
+/** True if two grid indices are physical neighbours in the staggered
+ *  Ratio-Rumble grid.
  *
- *  User feedback: "the word can't make up anything it's impossible to
- *  play". Root cause: with 4-directional (orthogonal-only) adjacency,
- *  a random 5×4 shuffle very rarely places one subject, one verb, AND
- *  one object on a connected orthogonal path. Switching to 8-direction
- *  (king's-move) adjacency makes a valid path almost always findable. */
+ *  The grid is rendered with odd rows shifted +0.5 columns (CSS
+ *  translateX) and ~6% vertical overlap. Under that layout each cell
+ *  has 6 visual neighbours (hex/brick pattern), NOT 8 (king's move).
+ *
+ *  Earlier the function used 8-direction adjacency to fix "impossible
+ *  to play" — but with the staggered render that let users connect
+ *  tiles whose chain line visibly jumped PAST an intervening cell to
+ *  reach a "further diagonal" neighbour. We now use proper offset-row
+ *  hex adjacency:
+ *
+ *    Same row:                  cols differ by 1
+ *    Adjacent row (dr = ±1):    from EVEN row r, valid cols are c and c+1
+ *                               from ODD  row r, valid cols are c-1 and c
+ *
+ *  This still gives 6 neighbours per cell — plenty of path options
+ *  for the random shuffle so we keep "always findable" while making
+ *  the chain lines match what the user sees on screen. */
 export function isAdjacent(a: number, b: number): boolean {
   if (a < 0 || b < 0) return false;
   const ra = Math.floor(a / GRID_COLS), ca = a % GRID_COLS;
   const rb = Math.floor(b / GRID_COLS), cb = b % GRID_COLS;
-  const dr = Math.abs(ra - rb), dc = Math.abs(ca - cb);
-  // 8-directional: any neighbouring cell within one step.
-  return dr <= 1 && dc <= 1 && (dr + dc) > 0;
+  const dr = ra - rb;
+  const dc = cb - ca; // signed: positive means b is to the right of a
+  if (dr === 0) return Math.abs(dc) === 1;
+  if (Math.abs(dr) !== 1) return false;
+  // Vertical neighbour rule keys off the row we're coming FROM (ra).
+  // Even rows are not shifted, odd rows are shifted +0.5 in render.
+  // So from an even row, the two cells directly below/above sit at
+  // cols c and c+1 (rendered at x = c+0.5 and c+1.5, while our cell
+  // sits at x = c+0.5 — wait, that's wrong. Re-think:
+  //   even row cell c renders at x = c + 0.5
+  //   odd  row cell c renders at x = c + 1.0
+  // → from even row col c (x=c+0.5), nearest odd-row cells are at
+  //   x = c (col c-1 of odd row) and x = c+1 (col c of odd row) —
+  //   meaning the col c-1 and col c on the odd row, NOT c and c+1.
+  // Correct mapping: from even row, vertical neighbours are at
+  //   dc ∈ {-1, 0}  (cols c-1 and c).
+  // From odd row, vertical neighbours are at
+  //   dc ∈ {0, +1}  (cols c and c+1).
+  const fromEven = ra % 2 === 0;
+  return fromEven ? (dc === -1 || dc === 0) : (dc === 0 || dc === 1);
 }
 
 // ─── Evaluation ────────────────────────────────────────────────────

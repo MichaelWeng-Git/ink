@@ -898,21 +898,35 @@ function WordGrid({
           if (!wA) return null;
           const rA = Math.floor(idxA / GRID_COLS), colA = idxA % GRID_COLS;
           const rB = Math.floor(idxB / GRID_COLS), colB = idxB % GRID_COLS;
+          // Stagger compensation. Odd rows are translated +0.5 columns
+          // in CSS and overlap ~6% vertically via margin-top:-6%. The
+          // SVG viewBox is GRID_COLS × GRID_ROWS but the rendered
+          // layout is denser, so we project tile centres into THAT
+          // visual space:
+          //   x = col + 0.5 + (row % 2 === 1 ? 0.5 : 0)
+          //   y = row * 0.94 + 0.5  (vertical squeeze matches CSS)
+          // Without this the chain lines pointed to ghost positions
+          // off to the side of the actual tiles.
+          const Y_SQUEEZE = 0.94;
+          const x1 = colA + 0.5 + (rA % 2 === 1 ? 0.5 : 0);
+          const y1 = rA * Y_SQUEEZE + 0.5;
+          const x2 = colB + 0.5 + (rB % 2 === 1 ? 0.5 : 0);
+          const y2 = rB * Y_SQUEEZE + 0.5;
           // Double-stroke: dark halo underneath + bright white line on top.
           // Reads cleanly against any tile colour.
           return (
             <g key={i}>
               <line
-                x1={colA + 0.5} y1={rA + 0.5}
-                x2={colB + 0.5} y2={rB + 0.5}
+                x1={x1} y1={y1}
+                x2={x2} y2={y2}
                 stroke="rgba(15, 18, 28, 0.35)"
                 strokeWidth={10}
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
               />
               <line
-                x1={colA + 0.5} y1={rA + 0.5}
-                x2={colB + 0.5} y2={rB + 0.5}
+                x1={x1} y1={y1}
+                x2={x2} y2={y2}
                 stroke="#fff"
                 strokeWidth={6}
                 strokeLinecap="round"

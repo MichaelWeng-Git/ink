@@ -1,11 +1,13 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import HomeLogo from "@/components/HomeLogo";
 import CommandTrigger from "@/components/CommandTrigger";
 import AccountChip from "@/components/AccountChip";
 import StreakChip from "@/components/StreakChip";
 import { isImmersiveRoute } from "@/lib/immersive";
+import { startStreakHeartbeat } from "@/lib/notifications";
 // SyncChip removed — sync status is implicit, no chip needed.
 
 /**
@@ -60,6 +62,14 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     (pathname.startsWith("/grade/") &&
       pathname.split("/").filter(Boolean).length >= 3);
   const hideMobileHeader = isMarketing || isLessonPlayer;
+
+  // Mount the streak-reminder heartbeat at the shell level so it runs
+  // on every signed-in page exactly once. The lib re-checks all the
+  // gating (permission granted, pref enabled, past 7pm, streak > 0,
+  // not lit today) on every tick — this is just the host.
+  useEffect(() => {
+    return startStreakHeartbeat();
+  }, []);
 
   return (
     <>
