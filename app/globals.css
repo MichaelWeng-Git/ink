@@ -661,6 +661,46 @@ html.dark .card-float-lg {
   transform: translateY(2px) scale(0.985);
   filter: brightness(0.96);
 }
+
+/* GLOBAL tap feedback — user: "make every click feel like clicking a
+   button but the look doesn't need to be very bright". The styles
+   below give every button / link / link-shaped element the same
+   subtle press dip the `.press` class provides, WITHOUT changing
+   any colour, border, or chunky shadow. Result: tapping anything
+   that's tappable feels alive; visuals stay calm.
+
+   Scoped to NOT include:
+     • [type="text"|"password"|"email"|...] inputs — they shouldn't
+       scale when focused;
+     • disabled controls — no feedback on dead buttons;
+     • headings / paragraphs / divs that happen to be inside a
+       button (the parent gets the dip; the children don't need to).
+
+   Marketing landing CTAs on the cream hero use their own .btn-duo
+   ledge so the dip there compounds with the existing ledge — that's
+   intentional and matches the existing app buttons. */
+a:not([data-no-press]),
+button:not(:disabled):not([data-no-press]),
+[role="button"]:not([data-no-press]),
+summary,
+label[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease-out, filter 120ms ease-out;
+  will-change: transform;
+}
+a:not([data-no-press]):active,
+button:not(:disabled):not([data-no-press]):active,
+[role="button"]:not([data-no-press]):active,
+summary:active,
+label[role="button"]:active {
+  transform: translateY(1px) scale(0.99);
+  filter: brightness(0.97);
+}
+/* Anything explicitly using btn-duo / .press already animates more
+   aggressively (3 px translate, 0.985 scale). Don't double-fire — the
+   :active rules of those classes win the cascade because they ship
+   with their own transform / box-shadow combos. */
 /* Chunky 3D bottom-edge button — like Duolingo's primary actions.
    Use on solid buttons with a colored background; pair with .press for
    the press-down feel. */

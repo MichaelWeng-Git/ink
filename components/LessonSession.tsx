@@ -351,22 +351,23 @@ export default function LessonSession({
         style={{ paddingTop: "calc(env(safe-area-inset-top, 6px) + 6px)" }}
       >
         <div className="flex items-center gap-3">
-          {/* Cinnabar/honey Back pill — user: "答题那个返回键又不是
-              黄色的". Restored the brand-standard 3D yellow ledge
-              pill (matches Mò Mò's Type button + game Back chips).
-              Same QuitConfirm modal fires on tap. */}
+          {/* Bigger Back pill per user "make the back button in the
+              lesson bigger". h-8 → h-10, font 12 → 14, padding +20%.
+              Same cinnabar 3D ledge style, just sized up so the tap
+              target reads as a proper primary affordance instead of
+              a chip. */}
           <button
             type="button"
             onClick={goBack}
-            className="press inline-flex items-center justify-center gap-1 h-8 px-3.5 rounded-full text-white text-[12px] font-extrabold tracking-tight shrink-0"
+            className="press inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full text-white text-[14px] font-extrabold tracking-tight shrink-0"
             style={{
               background: "var(--cinnabar)",
-              boxShadow: "0 3px 0 var(--cinnabar-deep)",
+              boxShadow: "0 4px 0 var(--cinnabar-deep)",
             }}
             aria-label="Back"
             title="Back"
           >
-            <span aria-hidden style={{ fontSize: 12, lineHeight: 1 }}>←</span>
+            <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>←</span>
             Back
           </button>
           <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden">
