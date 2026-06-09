@@ -88,6 +88,24 @@ export default function GoogleSignInButton({
           return;
         }
         try {
+          // Snapshot whether the local device looked "fresh" BEFORE we
+          // sign in. If it has no onboarding markers, we treat the next
+          // SIGNED_IN as a brand-new signup so LoginCard routes the user
+          // to the placement test instead of the "Welcome back" screen.
+          // Mirrors the email-signup branch in LoginCard.submit().
+          // User: "where is the asking what level are you page after the
+          // new user sign in" — was: Google path skipped this entirely.
+          let wasFresh = false;
+          try {
+            const markers = [
+              "ink.onboarding.v1",
+              "ink.placement.v1",
+              "mandarin.progress.v1",
+            ];
+            wasFresh = markers.every(
+              (k) => !window.localStorage.getItem(k),
+            );
+          } catch {}
           const { error } = await supabase.auth.signInWithIdToken({
             provider: "google",
             token: resp.credential,
@@ -96,6 +114,13 @@ export default function GoogleSignInButton({
             console.error("[ink/login] signInWithIdToken error", error);
             onError?.(error.message);
             return;
+          }
+          if (wasFresh) {
+            // Flag the next SIGNED_IN as a fresh signup. LoginCard's
+            // onAuthStateChange reads this and routes to /onboarding/level.
+            try {
+              window.sessionStorage.setItem("ink.just-signed-up", "1");
+            } catch {}
           }
           pullAndMerge().catch(() => {});
           onSuccess?.();

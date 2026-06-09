@@ -199,13 +199,29 @@ export default function LoginCard() {
         <div className="text-xs text-muted-foreground truncate mb-4">
           {signedInAs}
         </div>
-        <button
-          type="button"
-          onClick={() => router.replace(nextHref)}
-          className="inline-flex items-center justify-center h-11 px-7 rounded-full bg-foreground text-background text-sm font-extrabold"
-        >
-          Continue →
-        </button>
+        <div className="flex flex-col items-stretch gap-2 max-w-[260px] mx-auto">
+          <button
+            type="button"
+            onClick={() => router.replace(nextHref)}
+            className="inline-flex items-center justify-center h-11 px-7 rounded-full bg-foreground text-background text-sm font-extrabold"
+          >
+            Continue →
+          </button>
+          {/* User: "now i want to switch account and it's not letting me".
+              Sign-out path fully clears local + cloud session + Supabase
+              auth, then drops back to a fresh /login form so they can
+              type a different email or pick a different Google account. */}
+          <button
+            type="button"
+            onClick={async () => {
+              const { signOutAndClear } = await import("@/lib/sign-out");
+              await signOutAndClear("/login");
+            }}
+            className="text-xs text-muted-foreground hover:text-cinnabar-deep underline underline-offset-2 font-semibold py-2"
+          >
+            Switch account
+          </button>
+        </div>
       </div>
     );
   }
