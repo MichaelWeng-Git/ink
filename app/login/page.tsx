@@ -32,16 +32,13 @@ export default function LoginPage() {
           <div className="mx-auto mb-3 inline-block">
             <MoMark size={72} color="#2a2942" />
           </div>
-          {/* User: "first time and press sign up why does it still says
-              welcome back". The hard-coded "Welcome back" greets every
-              visitor including brand-new signups. Replaced with neutral
-              "Welcome to Ink" which is true regardless of whether they
-              have an account yet. The "Welcome back" beat with the
-              user's email still happens INSIDE LoginCard when a returning
-              user lands here with an active session. */}
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Welcome to Ink
-          </h1>
+          {/* H1 deleted. LoginCard handles its OWN greeting now —
+              "Welcome back · email" for signed-in users, plain form
+              for fresh visitors. Having BOTH a static page-level H1
+              AND the LoginCard's contextual copy double-stacked
+              ("Welcome to Ink" above "Welcome back.") confused
+              returning users: "why is it welcome if it's my old
+              account?". The 墨 mark above is enough brand identity. */}
         </div>
         <LoginCard />
         {/* Duolingo / Google / Apple all put the legal links at the

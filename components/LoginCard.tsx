@@ -207,10 +207,12 @@ export default function LoginCard() {
           >
             Continue →
           </button>
-          {/* User: "now i want to switch account and it's not letting me".
-              Sign-out path fully clears local + cloud session + Supabase
-              auth, then drops back to a fresh /login form so they can
-              type a different email or pick a different Google account. */}
+          {/* "Not your account?" reads as a direct question the user
+              can answer instead of a vague "Switch account" command.
+              User: "why is there a switch account when i already
+              sign in" — the old copy didn't make it obvious that
+              this is for the case where the auto-detected email
+              isn't actually theirs. */}
           <button
             type="button"
             onClick={async () => {
@@ -219,7 +221,7 @@ export default function LoginCard() {
             }}
             className="text-xs text-muted-foreground hover:text-cinnabar-deep underline underline-offset-2 font-semibold py-2"
           >
-            Switch account
+            Not your account? Sign out
           </button>
         </div>
       </div>
