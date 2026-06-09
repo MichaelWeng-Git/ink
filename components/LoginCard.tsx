@@ -249,7 +249,24 @@ export default function LoginCard() {
     e.preventDefault();
     const em = email.trim();
     const pw = password;
-    if (!em || !pw) return;
+    // Was: silent `if (!em || !pw) return;` — combined with a disabled
+    // button this meant clicking "Sign in" with an empty password
+    // did literally nothing visible. User: "when i click sign in after
+    // i put my email it's not showing anything". Now fail loud.
+    if (!em) {
+      setStatus("error");
+      setErrorMsg("Enter your email.");
+      return;
+    }
+    if (!pw) {
+      setStatus("error");
+      setErrorMsg(
+        mode === "signup"
+          ? "Pick a password (6+ characters)."
+          : "Enter your password.",
+      );
+      return;
+    }
 
     const supabase = getSupabase();
     if (!supabase) {
@@ -381,7 +398,12 @@ export default function LoginCard() {
         />
         <button
           type="submit"
-          disabled={status === "working" || !email.trim() || !password}
+          // Only disabled while the request is actually in flight.
+          // Used to also disable on empty fields; that hid the visual
+          // feedback that something was missing. Now the submit
+          // handler surfaces a clear "Enter your email/password"
+          // message instead of the button quietly ignoring taps.
+          disabled={status === "working"}
           className="btn-duo btn-duo-jade mt-1"
         >
           {status === "working"
