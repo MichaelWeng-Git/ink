@@ -923,19 +923,55 @@ function WordGrid({
         })}
       </svg>
 
-      {/* The grid itself */}
-      <div
-        className="grid gap-1 sm:gap-1.5 relative"
-        style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))`, zIndex: 1 }}
-      >
-        {grid.map((w, idx) => {
-          if (w === null) {
-            return (
-              <div key={idx} data-cell={idx} className="rounded-2xl"
-                style={{ aspectRatio: "1 / 1", background: "rgba(255,255,255,0.04)", border: "1.5px dashed rgba(255,255,255,0.10)" }}
-                aria-hidden />
-            );
-          }
+      {/* The grid — staggered Ratio-Rumble-style.
+       *
+       * Odd rows get translated half a tile to the right (CSS only)
+       * and the rows overlap slightly vertically so the layout reads
+       * as honeycomb rather than a chessboard. Data stays flat 5×5
+       * row-major; only the VISUAL offset changes. SVG connection
+       * lines above still use the same idx → (row, col) math because
+       * they share the same viewBox.
+       *
+       * User: "Ratio Rumble 连线的可能比它更多，因为它的排列顺序是
+       * 不一样的，Ratio Rumble 是那种穿插的形式". For now just the
+       * visual stagger — neighbour rules still cardinal because the
+       * pre-computed neighbour map hasn't been rewritten for offset
+       * rows yet. Diagonals coming as a follow-up.
+       */}
+      <div className="relative" style={{ zIndex: 1 }}>
+        {Array.from({ length: GRID_ROWS }, (_, r) => {
+          const offset = r % 2 === 1;
+          return (
+            <div
+              key={`row-${r}`}
+              className="grid gap-1 sm:gap-1.5"
+              style={{
+                gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))`,
+                transform: offset
+                  ? `translateX(calc((100% / ${GRID_COLS}) / 2))`
+                  : "none",
+                // Overlap rows by ~6% so the layout packs vertically
+                // and the honeycomb feel comes through.
+                marginTop: r === 0 ? 0 : "-6%",
+              }}
+            >
+              {grid.slice(r * GRID_COLS, (r + 1) * GRID_COLS).map((w, ci) => {
+                const idx = r * GRID_COLS + ci;
+                if (w === null) {
+                  return (
+                    <div
+                      key={idx}
+                      data-cell={idx}
+                      className="rounded-2xl"
+                      style={{
+                        aspectRatio: "1 / 1",
+                        background: "rgba(255,255,255,0.04)",
+                        border: "1.5px dashed rgba(255,255,255,0.10)",
+                      }}
+                      aria-hidden
+                    />
+                  );
+                }
           const c = roleColor(w.role);
           const pos = chainPos.get(idx);
           const inChain = pos !== undefined;
@@ -1031,6 +1067,9 @@ function WordGrid({
                 {w.hanzi}
               </div>
             </button>
+          );
+              })}
+            </div>
           );
         })}
       </div>

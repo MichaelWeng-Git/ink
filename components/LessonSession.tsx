@@ -337,17 +337,22 @@ export default function LessonSession({
         style={{ paddingTop: "calc(env(safe-area-inset-top, 6px) + 6px)" }}
       >
         <div className="flex items-center gap-3">
-          {/* User: "返回键不应该是一个叉". Replaced ✕ with a
-              labelled "Back" pill — same QuitConfirm modal fires
-              when tapped. Compact h-8 px-3.5 so it doesn't steal
-              space from the progress bar. */}
+          {/* Cinnabar/honey Back pill — user: "答题那个返回键又不是
+              黄色的". Restored the brand-standard 3D yellow ledge
+              pill (matches Mò Mò's Type button + game Back chips).
+              Same QuitConfirm modal fires on tap. */}
           <button
             type="button"
             onClick={goBack}
-            className="press inline-flex items-center justify-center h-8 px-3.5 rounded-full bg-muted text-foreground text-[12px] font-extrabold tracking-tight hover:bg-foreground/10 transition-colors shrink-0"
+            className="press inline-flex items-center justify-center gap-1 h-8 px-3.5 rounded-full text-white text-[12px] font-extrabold tracking-tight shrink-0"
+            style={{
+              background: "var(--cinnabar)",
+              boxShadow: "0 3px 0 var(--cinnabar-deep)",
+            }}
             aria-label="Back"
             title="Back"
           >
+            <span aria-hidden style={{ fontSize: 12, lineHeight: 1 }}>←</span>
             Back
           </button>
           <div className="flex-1 h-2.5 rounded-full bg-muted overflow-hidden">
@@ -891,12 +896,14 @@ function LessonIntro({
   // recognizable visual anchor without needing per-lesson art.
   const hanziPreview = (lesson.words[0]?.hanzi ?? lesson.title ?? "学").slice(0, 2);
 
-  // Vertically centered. User redirected: "把所有的确认框等交互元素都
-  // 搞中心一点，不要都堆在屏幕上方，尽量放在屏幕中间". The intro is
-  // a confirmation-style interaction (you tap Start to commit) — same
-  // class as QuitConfirm, so it gets the same screen-center treatment.
+  // Vertically centered IN THE LESSON PLAYER (mobile header is hidden
+  // on this route — see AppShell). Uses 100dvh because the lesson
+  // owns the whole viewport. Reduced top/bottom padding from py-10
+  // to py-4 because the user reported "确认开始课程的按键也被往下
+  // 移了" + "你就把所有东西几乎都往中间放一点，然后删掉所有非常
+  // 大的白色空间".
   return (
-    <div className="min-h-dvh flex items-center justify-center px-5 sm:px-6 py-10 fade-up">
+    <div className="min-h-dvh flex items-center justify-center px-5 sm:px-6 py-4 fade-up">
      <div className="w-full max-w-md">
       {wasComplete && (
         <div

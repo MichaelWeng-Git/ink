@@ -133,15 +133,12 @@ export default function BrainTeaserGame() {
   };
 
   // --- DONE screen ----------------------------------------------------
+  // Mobile header carries safe-area; this used to add another
+  // max(env, …) and stacked an empty band under the header.
   if (phase === "done") {
     const pct = Math.round((score / total) * 100);
     return (
-      <div
-        className="mx-auto max-w-md px-4 pb-6 fade-up min-h-dvh flex flex-col"
-        // Safe-area top — was `py-6` (24px fixed). On 14 Pro+ the Back
-        // button landed UNDER the Dynamic Island in PWA mode.
-        style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 24px)" }}
-      >
+      <div className="mx-auto max-w-md px-4 pt-4 pb-6 fade-up min-h-dvh flex flex-col">
         <div className="mb-3">
           <BackButton fallbackHref="/game" label="Back" variant="pill" />
         </div>
@@ -197,12 +194,8 @@ export default function BrainTeaserGame() {
           "linear-gradient(180deg, color-mix(in oklab, var(--plum) 14%, var(--background)) 0%, var(--background) 60%)",
       }}
     >
-      <div
-        className="mx-auto max-w-md px-4 pb-10 fade-up flex flex-col min-h-dvh"
-        // Safe-area top — was `pt-4` (16px), Back landed under
-        // Dynamic Island on iPhone 14 Pro+ in PWA mode.
-        style={{ paddingTop: "max(env(safe-area-inset-top, 0px), 18px)" }}
-      >
+      {/* Mobile header carries safe-area; pt-3 just for breathing. */}
+      <div className="mx-auto max-w-md px-4 pt-3 pb-10 fade-up flex flex-col min-h-dvh">
         {/* Header — back + progress + score */}
         <div className="flex items-center justify-between gap-2 mb-4">
           <BackButton fallbackHref="/game" label="Back" variant="pill" />

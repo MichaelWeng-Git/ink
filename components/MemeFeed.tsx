@@ -93,10 +93,12 @@ export default function MemeFeed() {
         background: "#0e1018",
       }}
     >
-      {/* Floating header — Back + progress */}
+      {/* Floating header — Back + progress. Safe-area inset removed
+          here because the global mobile header above the feed
+          already clears it; doubling caused empty space below the
+          header. */}
       <div
-        className="absolute top-0 left-0 right-0 z-20 px-4 pointer-events-none"
-        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 12px)" }}
+        className="absolute top-0 left-0 right-0 z-20 px-4 pt-3 pointer-events-none"
       >
         <div className="flex items-center justify-between gap-3 pointer-events-auto">
           <BackButton fallbackHref="/game" label="Back" variant="pill" />

@@ -48,14 +48,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const isMarketing = MARKETING_PATHS.has(pathname);
   const isFullscreen = isFullscreenRoute(pathname);
-  // User: "就是不管在任何地方，上面那个功能条还是都要有的". Mobile
-  // header (Ink logo + streak + search + avatar) now shows on every
-  // signed-in page — including the previously "fullscreen" game
-  // flows. Only marketing pages (/, /login, /privacy, /terms) still
-  // hide it because those are pre-auth and look like a marketing
-  // site, not the app. Games still get `data-game-page` so the
-  // gesture lockdown CSS keeps working underneath.
-  const hideMobileHeader = isMarketing;
+  // User: "上面那个功能条还是都要有的" — header on every signed-in
+  // page. EXCEPT the deep lesson player, where the lesson has its
+  // own sticky Back + progress bar at the top and adding a second
+  // top bar above it pushes the Continue button off screen (user:
+  // "课程所有东西都被往下移了... 确认开始课程的按键也被往下移了").
+  // Other "immersive" pages (games, room, duel, Ink Rumble) don't
+  // have an equally constrained vertical layout and keep the header.
+  const isLessonPlayer =
+    pathname.startsWith("/lesson/") ||
+    (pathname.startsWith("/grade/") &&
+      pathname.split("/").filter(Boolean).length >= 3);
+  const hideMobileHeader = isMarketing || isLessonPlayer;
 
   return (
     <>
