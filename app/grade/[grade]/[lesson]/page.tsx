@@ -91,8 +91,11 @@ export default async function LessonPage({
   const r = resolve(grade, lesson);
   if (!r) notFound();
 
+  // px-6 → px-3 on phone so the lesson uses the full screen width
+  // (user: "make everything bigger" + "delete all the big white
+  // space"). Desktop keeps the comfortable max-w-2xl + larger padding.
   return (
-    <div className="mx-auto max-w-2xl px-6 py-8 sm:py-12 fade-up">
+    <div className="mx-auto max-w-2xl px-3 sm:px-6 py-4 sm:py-12 fade-up">
       <LessonSession grade={r.gradeNum} lesson={r.lesson} nextHref={r.nextHref} />
     </div>
   );

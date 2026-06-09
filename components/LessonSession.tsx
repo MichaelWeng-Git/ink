@@ -554,8 +554,14 @@ function ExerciseView({
         : "PICK THE HANZI";
 
   return (
-    <div className={`p-2 sm:p-4 ${shake ? "shake" : ""}`}>
-      <div className="text-[12px] font-extrabold text-foreground/85 tracking-tight mb-4 sm:mb-5">
+    // User: "there is still a lot of space between hitting the top and
+    // the side so make everything bigger so that it's easier to learn".
+    // Side padding shrunk p-2 → px-0.5 (basically edge-to-edge on phone)
+    // so the content fills the viewport. Question label went 12px → 14px,
+    // bigger label margin → tighter, and choice tiles below get larger
+    // padding + bigger font.
+    <div className={`px-0.5 sm:px-3 ${shake ? "shake" : ""}`}>
+      <div className="text-[14px] sm:text-[15px] font-extrabold text-foreground/90 tracking-tight mb-3 sm:mb-4">
         {promptLabel}
       </div>
       <Prompt ex={ex} />
@@ -567,7 +573,7 @@ function ExerciseView({
           the answer area (~108px vs 224px) and is the difference
           between "everything fits" and "you have to scroll." */}
       <div
-        className={`grid gap-2 sm:gap-3 mt-3 sm:mt-6 ${
+        className={`grid gap-2.5 sm:gap-3 mt-4 sm:mt-6 ${
           ex.kind === "meaning"
             ? "grid-cols-1 sm:grid-cols-2"
             : "grid-cols-2"
@@ -633,8 +639,9 @@ function ExerciseView({
               type="button"
               onClick={() => onPick(idx)}
               disabled={revealed}
-              // .duo-tile owns the press-into-ledge feedback.
-              className={`duo-tile relative text-left rounded-2xl px-4 py-3.5 sm:py-4 font-bold ${mutedCls} ${pulseCls}`}
+              // Bigger tiles per "make everything bigger". Padding
+              // bumped px-4 / py-3.5 → px-5 / py-5 (~17% taller).
+              className={`duo-tile relative text-left rounded-2xl px-5 py-5 sm:py-5 font-bold ${mutedCls} ${pulseCls}`}
               style={{
                 ["--tile-ledge" as never]: ledgeColor,
                 background: bgColor,
@@ -642,12 +649,12 @@ function ExerciseView({
                 borderColor: borderColor,
               }}
             >
-              <span className="inline-flex items-center gap-3">
+              <span className="inline-flex items-center gap-3.5">
                 {/* Number pill on the left — Duolingo always shows
                     this so you can hit `1/2/3/4` on a physical keyboard
-                    too. Dim when the tile is in a "muted" reveal state. */}
+                    too. Sized up alongside the rest of the tile. */}
                 <span
-                  className="grid place-items-center w-6 h-6 rounded-md text-[11px] font-extrabold shrink-0"
+                  className="grid place-items-center w-7 h-7 rounded-md text-[13px] font-extrabold shrink-0"
                   style={{
                     background:
                       revealed && (isCorrect || isPicked)
@@ -669,8 +676,8 @@ function ExerciseView({
                 <span
                   className={
                     ex.kind === "hanzi"
-                      ? "font-hanzi text-xl sm:text-2xl"
-                      : "text-[14px] sm:text-[15px] leading-snug"
+                      ? "font-hanzi text-2xl sm:text-3xl"
+                      : "text-[16px] sm:text-[17px] leading-snug"
                   }
                 >
                   {c}
@@ -709,18 +716,20 @@ function Prompt({ ex }: { ex: Exercise }) {
   if (ex.kind === "meaning" || ex.kind === "pinyin") {
     return (
       <div className="relative flex flex-col items-center text-center">
-        {/* Hanzi prompt. Iterations: 112 → 96 → 64 → 52 (phone). At 52px
-            it still reads beautifully and gives back another ~12px to
-            the answer area — which was the difference between "fits in
-            one viewport" and "has to scroll" on iPhone SE. */}
+        {/* Hanzi prompt. Sized larger per user "make everything bigger
+            so that it's easier to learn" — was 52px on phone (chosen
+            for iPhone SE), now 72px. The lesson player no longer
+            shares the viewport with the global mobile header (AppShell
+            hides it on /lesson/), so there's room to grow without
+            forcing a scroll. */}
         <div
-          className="font-hanzi text-[52px] sm:text-[88px] leading-[0.95] tracking-tight"
+          className="font-hanzi text-[72px] sm:text-[96px] leading-[0.95] tracking-tight"
           style={{ fontWeight: 600 }}
         >
           {w.hanzi}
         </div>
         {ex.kind === "meaning" && (
-          <div className="text-sm sm:text-lg mt-1">
+          <div className="text-base sm:text-xl mt-2">
             <TonedPinyin pinyin={w.pinyin} />
           </div>
         )}
