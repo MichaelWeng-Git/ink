@@ -48,6 +48,15 @@ export default function CoinEarnToast() {
     };
 
     const onEarn = (e: Event) => {
+      // Respect the lesson-done suppression flag — LessonSession sets
+      // window.__inkSuppressCoinToast for ~4s after the round flips
+      // to "done" so the in-page CoinRewardBurst chip is the only
+      // visual. User: "the award card pop up before the lesson end
+      // page pop up so make that different".
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        if ((window as any).__inkSuppressCoinToast) return;
+      } catch {}
       const ce = e as CustomEvent<{ amount: number }>;
       const inc = Math.max(0, Math.floor(ce.detail?.amount ?? 0));
       if (inc <= 0) return;

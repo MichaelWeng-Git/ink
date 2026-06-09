@@ -76,14 +76,17 @@ export function getCoins(): number {
  *  Also fires `ink:wallet-earn` (in addition to the regular
  *  `ink:wallet`) so a global toast subscriber can pop "+N 金" when
  *  coins arrive from any source — streak, game tap, Rumble, lesson
- *  completion. Without this, lots of earning happened silently and
- *  the user only saw their balance change after they navigated to a
- *  page that read it. */
-export function creditCoins(amount: number): number {
+ *  completion. Pass `silent: true` to skip the earn event when the
+ *  CALLER has its own visual feedback for the credit (e.g. the
+ *  lesson done screen's CoinRewardBurst chip) — that prevents the
+ *  global toast from competing with the in-page chip and looking
+ *  like it "pops up before" the done page itself.
+ */
+export function creditCoins(amount: number, opts?: { silent?: boolean }): number {
   if (amount <= 0) return readCoins();
   const next = readCoins() + Math.floor(amount);
   writeCoins(next);
-  if (typeof window !== "undefined") {
+  if (typeof window !== "undefined" && !opts?.silent) {
     try {
       window.dispatchEvent(
         new CustomEvent("ink:wallet-earn", { detail: { amount: Math.floor(amount), balance: next } }),
@@ -182,7 +185,13 @@ export function creditLessonCompletion(
 
   if (earned > 0) {
     writeLessons(rec);
-    creditCoins(earned);
+    // silent: the lesson done screen renders its OWN CoinRewardBurst
+    // chip for this credit (see components/LessonSession.tsx). User:
+    // "the award card pop up before the lesson end page pop up" — the
+    // global toast was firing the instant phase flipped to "done",
+    // before the cream Done screen had even rendered. Suppressing
+    // here keeps the burst chip as the only visual.
+    creditCoins(earned, { silent: true });
   }
   return { earned, bonus, firstTime, balance: readCoins() };
 }

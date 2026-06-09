@@ -132,6 +132,20 @@ export default function LessonSession({
   useEffect(() => {
     if (phase !== "done" || persisted.current) return;
     persisted.current = true;
+    // Suppress the global +N coin toast for THIS done flip — the
+    // DoneView already shows a dedicated CoinRewardBurst chip and
+    // we don't want a competing chip floating above. Cleared after
+    // a generous window so any later in-app earns work normally.
+    if (typeof window !== "undefined") {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (window as any).__inkSuppressCoinToast = true;
+        window.setTimeout(() => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (window as any).__inkSuppressCoinToast = false;
+        }, 4000);
+      } catch {}
+    }
     for (const w of lesson.words) rateWord(w.hanzi, "good");
     setLessonProgress(grade, lesson.id, exercises.length, exercises.length);
     setQuizResult(
@@ -1043,22 +1057,15 @@ function DoneView({
   }, [pct]);
   return (
     <div
-      className="fade-up text-center"
-      // Push the whole done-screen down so the big "成" hanzi never
-      // touches the top edge — same fix works for every iPhone, not
-      // just 14 Pro+. User: "iPhone 14 以上啊，就是正常. 你就不能把
-      // 整个往下移一点吗？这样不是 iPhone 14 都能行啊？".
-      //
-      // max() takes whichever is larger:
-      //   - the safe-area inset + 18px (handles Dynamic Island /
-      //     notch on 14 Pro+, X-13 series)
-      //   - a hard 72px floor (handles 14 non-Pro, SE, older iPhones
-      //     where env(safe-area-inset-top) reports 0 in PWA mode)
-      // So the calligraphy starts well clear of the status bar on
-      // every device, not just ones with a reported inset.
+      // Vertically centered. User: "more middle page and more clean".
+      // Lesson player owns the whole viewport (mobile header hidden
+      // on /lesson/, /grade/<n>/<lesson>) so we use 100dvh with flex
+      // centering instead of the old 72-px-of-top-padding stack.
+      className="fade-up text-center min-h-dvh flex flex-col items-center justify-center px-5 py-6"
       style={{
-        paddingTop:
-          "max(72px, calc(env(safe-area-inset-top, 0px) + 18px))",
+        // Tiny safe-area cushion so 成 doesn't kiss the Dynamic Island
+        // on the rare device where the header path doesn't apply.
+        paddingTop: "max(env(safe-area-inset-top, 0px), 24px)",
       }}
     >
       <ConfettiBurst />
@@ -1066,31 +1073,28 @@ function DoneView({
         Lesson complete · 完成
       </div>
       <div
-        className="font-hanzi text-[96px] sm:text-[120px] leading-none text-jade-deep mb-3 spring"
+        className="font-hanzi text-[112px] sm:text-[128px] leading-none text-jade-deep mb-3 spring"
         style={{ fontWeight: 600 }}
       >
         成
       </div>
-      <h2 className="text-3xl sm:text-[36px] font-extrabold tracking-tight mb-2">
+      <h2 className="text-2xl sm:text-[32px] font-extrabold tracking-tight mb-1.5 max-w-md">
         {lesson.title} — done.
       </h2>
-      <p className="text-muted-foreground leading-relaxed mb-6 max-w-md mx-auto">
+      <p className="text-sm text-muted-foreground leading-snug mb-5 max-w-xs">
         {lesson.words.length} new{" "}
         {lesson.words.length === 1 ? "word" : "words"} added to your review
-        queue. They&apos;ll come back tomorrow, then a few days later.
+        queue.
       </p>
 
-      {/* Coin reward chip — added per user "when you finish a lesson at
-          the ending page add how much coin you earn". Sits above the
-          Score/Time stats so it's the first prize the eye lands on
-          after the big 成 hanzi. Shows the actual credited amount
-          with a quick count-up; first-clear earners get a small
-          "first clear bonus!" sub-line. When the reward is 0
-          (replayed twice in one day → daily cap hit), the chip is
-          hidden entirely rather than showing a confusing zero. */}
+      {/* Coin reward chip — the in-page chip is the SOLE visual for
+          the credit now; CoinEarnToast is suppressed during this
+          window (see LessonSession persist effect). User: "the award
+          card pop up before the lesson end page pop up so make that
+          different". */}
       <CoinRewardBurst reward={reward} />
 
-      <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto mb-7">
+      <div className="grid grid-cols-2 gap-3 max-w-xs w-full mx-auto mb-6">
         <Stat label="Score" value={`${shownPct}%`} sub={`${correct}/${total}`} />
         <Stat label="Time" value={`${elapsedSec}s`} sub="" />
       </div>
@@ -1108,11 +1112,20 @@ function DoneView({
 
           The unused `grade` prop on this component is now legitimately
           unused but kept to avoid touching all callers. */}
-      <div className="flex flex-col items-stretch gap-2 max-w-xs mx-auto">
+      {/* Yellow/honey CTA per user "yellow button". The btn-duo-jade
+          (green) variant didn't feel "earned" enough — switching to
+          a cinnabar (honey-yellow under the current palette) hard-
+          ledge button matches every other primary action in the
+          app (Mò Mò Type, game Back chips, Vault buy buttons). */}
+      <div className="flex flex-col items-stretch gap-2 w-full max-w-xs mx-auto">
         <Link
           href="/today"
           onClick={hapticTap}
-          className="btn-duo btn-duo-jade"
+          className="press inline-flex items-center justify-center h-14 px-7 rounded-full text-white text-base font-extrabold tracking-tight"
+          style={{
+            background: "var(--cinnabar)",
+            boxShadow: "0 5px 0 var(--cinnabar-deep)",
+          }}
         >
           Continue →
         </Link>
