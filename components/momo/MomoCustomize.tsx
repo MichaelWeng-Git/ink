@@ -39,6 +39,12 @@ const TONES: { value: MomoPrefs["tone"]; label: string; sub: string }[] = [
 
 export default function MomoCustomize() {
   const { prefs, setPrefs } = useMomoPrefs();
+  // Read the equipped outfit so the preview ACTUALLY shows the
+  // selected charm — the old preview only rendered tint, so
+  // equipping a Coin Charm did nothing visible. User: "我给陌陌
+  // 那边点了 Outfit，点了这个 Coin Charm，它也没装扮上去啊".
+  const inv = useInventory();
+  const equippedOutfit = inv.equipped ? outfitById(inv.equipped) : null;
 
   return (
     <div>
@@ -47,8 +53,30 @@ export default function MomoCustomize() {
         className="rounded-3xl bg-surface p-6 mb-6 flex items-center gap-5"
         style={{ border: "1px solid var(--border)" }}
       >
-        <div className="shrink-0">
+        <div className="shrink-0 relative">
           <InkBuddy size={96} mood="happy" tint={prefs.tint} />
+          {/* Equipped charm — outside the silhouette, lower-right,
+              so it doesn't cover Mò Mò's face. */}
+          {equippedOutfit && (
+            <span
+              aria-hidden
+              className="absolute pop"
+              style={{
+                bottom: "8%",
+                right: "0%",
+                width: 26,
+                height: 26,
+                borderRadius: "50%",
+                background: equippedOutfit.tint,
+                display: "grid",
+                placeItems: "center",
+                boxShadow:
+                  "inset 0 -2px 3px rgba(0,0,0,0.18), 0 3px 6px -2px rgba(0,0,0,0.25), 0 0 0 2px rgba(255,255,255,0.92)",
+              }}
+            >
+              <OutfitGlyph id={equippedOutfit.id} size={16} />
+            </span>
+          )}
         </div>
         <div>
           <div className="text-[10px] uppercase tracking-[0.22em] font-bold text-muted-foreground mb-1">
@@ -58,6 +86,14 @@ export default function MomoCustomize() {
             {COLOR_SWATCHES.find((c) => c.value === prefs.tint)?.name ?? "Custom"} ·{" "}
             {TONES.find((t) => t.value === prefs.tone)?.label}
           </div>
+          {equippedOutfit && (
+            <div
+              className="text-[11px] font-bold mt-1"
+              style={{ color: RARITY_COLOR[equippedOutfit.rarity].deep }}
+            >
+              ✦ {equippedOutfit.name}
+            </div>
+          )}
         </div>
       </div>
 

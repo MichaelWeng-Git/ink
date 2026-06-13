@@ -2,6 +2,9 @@
 
 import { useState, useCallback, useEffect, useRef } from "react";
 import InkBuddy from "@/components/InkBuddy";
+import { useInventory } from "@/lib/inventory";
+import { outfitById } from "@/lib/outfits";
+import { OutfitGlyph } from "@/components/OutfitGlyphs";
 import VoiceMeter from "@/components/momo/VoiceMeter";
 import { readPlacement } from "@/lib/placement";
 import { useVoiceCapture } from "@/lib/voice-capture";
@@ -54,6 +57,11 @@ const speak = speakAndWait;
 export default function MomoLive() {
   const { thread, appendTurn } = useMomoThread();
   const { prefs } = useMomoPrefs();
+  // Read the equipped charm so the user sees the outfit they picked
+  // up in the Vault actually decorate Mò Mò here. User: "the charm
+  // need to go on the icon of the momo live page on momo".
+  const inv = useInventory();
+  const equippedOutfit = inv.equipped ? outfitById(inv.equipped) : null;
   const capture = useVoiceCapture();
   const [state, setState] = useState<State>("idle");
   const [typeMode, setTypeMode] = useState(false);
@@ -96,6 +104,8 @@ export default function MomoLive() {
       }
       const userTurn: Turn = { role: "user", content: trimmed, ts: Date.now() };
       appendTurn(userTurn);
+      // Tick the Daily Quest "momo" box — one real exchange counts.
+      void import("@/lib/daily-quest").then((m) => m.markQuest("momo"));
       setState("thinking");
       try {
         const hskLevel = readPlacement().unlocked;
@@ -391,7 +401,7 @@ export default function MomoLive() {
       >
         <span
           aria-hidden
-          className="grid place-items-center"
+          className="grid place-items-center relative"
           style={{
             animation: mascotAnim,
             animationPlayState: pressing ? "paused" : "running",
@@ -403,6 +413,32 @@ export default function MomoLive() {
             tint={prefs.tint}
             pressed={armsOpen}
           />
+          {/* Equipped charm — held in Mò Mò's lower-right "hand"
+              area. User: "装扮加在陌陌脸上, 连陌陌自己都看不清是
+              怎么回事". Earlier I parked it dead-center on the
+              chest, which blocked the eyes. New position: outside
+              the silhouette to the lower-right, smaller, with a thin
+              tether line implying "held". */}
+          {equippedOutfit && (
+            <span
+              aria-hidden
+              className="absolute"
+              style={{
+                bottom: "8%",
+                right: "4%",
+                width: 38,
+                height: 38,
+                borderRadius: "50%",
+                background: equippedOutfit.tint,
+                display: "grid",
+                placeItems: "center",
+                boxShadow:
+                  "inset 0 -2px 4px rgba(0,0,0,0.18), 0 6px 12px -3px rgba(0,0,0,0.3), 0 0 0 2.5px rgba(255,255,255,0.92)",
+              }}
+            >
+              <OutfitGlyph id={equippedOutfit.id} size={24} />
+            </span>
+          )}
         </span>
       </button>
 

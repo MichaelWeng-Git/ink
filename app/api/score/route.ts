@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit, tooManyResponse } from "@/lib/rate-limit";
 import Anthropic from "@anthropic-ai/sdk";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -31,6 +32,11 @@ Also return:
 Output ONLY a JSON object. No prose, no markdown.`;
 
 export async function POST(req: NextRequest) {
+  // 10 scoring calls/min per IP — each one is a Sonnet vision call
+  // (the priciest request in the app). Nobody hand-writes and
+  // photographs 10 characters in a minute.
+  if (!rateLimit(req, "score", 10)) return tooManyResponse();
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -50,6 +56,29 @@ export async function POST(req: NextRequest) {
     hanzi: string;
   };
 
+  // SSRF guard — imageUrl is fetched server-side below, so an attacker
+  // could point it at internal services (169.254.x, localhost, cloud
+  // metadata endpoints) or non-http schemes. Only allow https URLs on
+  // OUR Supabase project's host; everything else is rejected before
+  // any network call happens.
+  try {
+    const u = new URL(imageUrl);
+    const supabaseHost = new URL(
+      process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",
+    ).host;
+    if (u.protocol !== "https:" || !supabaseHost || u.host !== supabaseHost) {
+      return NextResponse.json({ error: "Invalid image URL." }, { status: 400 });
+    }
+  } catch {
+    return NextResponse.json({ error: "Invalid image URL." }, { status: 400 });
+  }
+
+  // Cost guard — hanzi should be one character or a short word. An
+  // unbounded string goes straight into the Claude prompt (tokens = $).
+  if (hanzi.length > 20) {
+    return NextResponse.json({ error: "hanzi too long." }, { status: 400 });
+  }
+
   const admin = getSupabaseAdmin();
   if (!admin) {
     return NextResponse.json(
@@ -63,7 +92,10 @@ export async function POST(req: NextRequest) {
   let mediaType = "image/jpeg";
   let base64 = "";
   try {
-    const res = await fetch(imageUrl);
+    // 8s abort — a slow/hung image host must not pin this function
+    // until Vercel's 30s kill. AbortSignal.timeout covers both the
+    // headers AND the body read (arrayBuffer).
+    const res = await fetch(imageUrl, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`Image fetch failed: ${res.status}`);
     const ct = res.headers.get("content-type");
     if (ct && /^image\//.test(ct)) mediaType = ct.split(";")[0];
@@ -76,13 +108,19 @@ export async function POST(req: NextRequest) {
     }
     base64 = buf.toString("base64");
   } catch (e) {
+    // Log the real error server-side; send a generic message to the
+    // client. Upstream error strings can leak hostnames / internals.
+    console.error("[ink/score] image fetch failed:", e);
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Could not fetch image." },
+      { error: "Could not fetch image." },
       { status: 400 },
     );
   }
 
-  const anthropic = new Anthropic({ apiKey });
+  // 20s hard timeout + 1 retry — a hung Anthropic call must surface
+  // as an error the client can react to, not a 30s Vercel kill that
+  // leaves the user staring at a spinner.
+  const anthropic = new Anthropic({ apiKey, timeout: 20_000, maxRetries: 1 });
 
   let parsed: ScoreResult;
   try {

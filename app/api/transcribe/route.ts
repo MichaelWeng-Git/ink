@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit, tooManyResponse } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -19,6 +20,10 @@ export const maxDuration = 30;
  * Cost: ~$0.006 per minute. Cheap.
  */
 export async function POST(req: NextRequest) {
+  // 20 voice clips/min per IP — Whisper bills per audio-minute, and a
+  // human can't physically record faster than this.
+  if (!rateLimit(req, "transcribe", 20)) return tooManyResponse();
+
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -78,10 +83,14 @@ export async function POST(req: NextRequest) {
   outForm.append("temperature", "0");
 
   try {
+    // 15s abort — Whisper on a short voice clip is normally 1-3s;
+    // anything past 15 means OpenAI is wedged and the user's "call"
+    // has visibly stalled. Fail fast so the client can retry.
     const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}` },
       body: outForm,
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => "");

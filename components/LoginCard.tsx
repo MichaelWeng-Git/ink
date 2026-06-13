@@ -188,42 +188,68 @@ export default function LoginCard() {
   }
 
   if (signedInAs) {
+    // Welcome-back card — gets the celebration treatment. User: "把
+    // 这个页面做得彩色一点". Also: the old "Not your account? Sign
+    // out" link confused returning users — they just signed IN, why
+    // is the page suggesting they sign out? Moved to Settings (which
+    // already has a Sign-out button). If they're on a shared device
+    // they can do it there.
     return (
-      <div className="rounded-3xl bg-surface p-6 sm:p-7 text-center" style={{ border: "1px solid var(--border)" }}>
-        <div className="text-[11px] uppercase tracking-[0.22em] font-bold text-muted-foreground mb-2">
-          Signed in
+      <div
+        className="relative overflow-hidden rounded-[28px] p-6 sm:p-8 text-center"
+        style={{
+          background:
+            "linear-gradient(165deg, var(--cinnabar-soft) 0%, var(--surface) 55%, var(--breeze-soft) 100%)",
+          border: "1px solid color-mix(in srgb, var(--cinnabar) 25%, transparent)",
+          boxShadow: "0 18px 40px -22px rgba(192,57,43,0.35), 0 6px 14px -6px rgba(0,0,0,0.06)",
+        }}
+      >
+        {/* Confetti dots — small cinnabar / jade / breeze blobs in the
+            corners. Purely decorative, position:absolute so the centered
+            text isn't pushed around. */}
+        <span aria-hidden style={{ position: "absolute", top: 14, left: 22, width: 10, height: 10, borderRadius: 999, background: "var(--cinnabar)", opacity: 0.55 }} />
+        <span aria-hidden style={{ position: "absolute", top: 28, right: 36, width: 6, height: 6, borderRadius: 999, background: "var(--jade)", opacity: 0.7 }} />
+        <span aria-hidden style={{ position: "absolute", bottom: 22, left: 40, width: 7, height: 7, borderRadius: 999, background: "var(--breeze-deep)", opacity: 0.55 }} />
+        <span aria-hidden style={{ position: "absolute", bottom: 36, right: 24, width: 9, height: 9, borderRadius: 999, background: "var(--cinnabar-deep)", opacity: 0.45 }} />
+
+        {/* 欢 in a honey medallion — the brand "welcome" beat. */}
+        <div
+          aria-hidden
+          className="mx-auto mb-3 grid place-items-center"
+          style={{
+            width: 72,
+            height: 72,
+            borderRadius: 999,
+            background: "var(--cinnabar)",
+            color: "#fff",
+            fontFamily: "var(--font-hanzi-sans), 'PingFang SC', sans-serif",
+            fontSize: 36,
+            fontWeight: 800,
+            lineHeight: 1,
+            boxShadow: "0 6px 0 var(--cinnabar-deep), 0 14px 22px -8px rgba(192,57,43,0.45)",
+          }}
+        >
+          欢
         </div>
-        <div className="text-base font-extrabold tracking-tight mb-1">
-          Welcome back.
+        <div className="text-[11px] uppercase tracking-[0.32em] font-bold text-cinnabar-deep mb-2">
+          Welcome back
         </div>
-        <div className="text-xs text-muted-foreground truncate mb-4">
+        <div className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-1.5 leading-tight">
+          Ready to keep going?
+        </div>
+        <div className="text-xs text-muted-foreground truncate mb-5">
           {signedInAs}
         </div>
-        <div className="flex flex-col items-stretch gap-2 max-w-[260px] mx-auto">
-          <button
-            type="button"
-            onClick={() => router.replace(nextHref)}
-            className="inline-flex items-center justify-center h-11 px-7 rounded-full bg-foreground text-background text-sm font-extrabold"
-          >
-            Continue →
-          </button>
-          {/* "Not your account?" reads as a direct question the user
-              can answer instead of a vague "Switch account" command.
-              User: "why is there a switch account when i already
-              sign in" — the old copy didn't make it obvious that
-              this is for the case where the auto-detected email
-              isn't actually theirs. */}
-          <button
-            type="button"
-            onClick={async () => {
-              const { signOutAndClear } = await import("@/lib/sign-out");
-              await signOutAndClear("/login");
-            }}
-            className="text-xs text-muted-foreground hover:text-cinnabar-deep underline underline-offset-2 font-semibold py-2"
-          >
-            Not your account? Sign out
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => router.replace(nextHref)}
+          className="press inline-flex items-center justify-center h-12 px-8 rounded-full bg-cinnabar text-white text-[15px] font-extrabold tracking-tight w-full max-w-[280px]"
+          style={{
+            boxShadow: "0 5px 0 var(--cinnabar-deep)",
+          }}
+        >
+          Continue →
+        </button>
       </div>
     );
   }

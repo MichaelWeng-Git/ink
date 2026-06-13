@@ -12,8 +12,22 @@
  * event handler that updates state. Never await anything here.
  */
 
+function isHapticsEnabled(): boolean {
+  // Honour the Settings "Haptic feedback" toggle (writes
+  // `ink.pref.haptics`, default ON). Without this read, the switch
+  // looked functional but every hapticTap()/hapticSuccess()/etc.
+  // still fired — toggling it off did nothing.
+  if (typeof localStorage === "undefined") return true;
+  try {
+    return localStorage.getItem("ink.pref.haptics") !== "0";
+  } catch {
+    return true;
+  }
+}
+
 function vibrate(pattern: number | number[]): void {
   if (typeof navigator === "undefined") return;
+  if (!isHapticsEnabled()) return;
   // Spec types vibrate as accepting `VibratePattern` (number | number[]),
   // but TS lib.dom currently narrows to Iterable<number> in some Node
   // versions. Cast through unknown to dodge the lib mismatch.

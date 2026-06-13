@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rateLimit, tooManyResponse } from "@/lib/rate-limit";
 import OpenAI from "openai";
 
 export const runtime = "nodejs";
@@ -126,6 +127,10 @@ const USER_PROMPT: Record<"word" | "zh2en" | "en2zh", string> = {
  * Chinese-learning apps don't offer.
  */
 export async function POST(req: Request) {
+  // 10 vision calls/min per IP — each Lens photo is a gpt-4o-mini
+  // vision request; humans snap one every few seconds at most.
+  if (!rateLimit(req, "identify", 10)) return tooManyResponse();
+
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -164,7 +169,9 @@ export async function POST(req: Request) {
   const mime = image.type || "image/jpeg";
   const dataUrl = `data:${mime};base64,${b64}`;
 
-  const openai = new OpenAI({ apiKey });
+  // 20s timeout — vision calls run 3-6s normally; past 20 the camera
+  // flow has visibly died and the client should get its error UI.
+  const openai = new OpenAI({ apiKey, timeout: 20_000, maxRetries: 1 });
   let parsed: IdentifyResult;
   try {
     const completion = await openai.chat.completions.create({
@@ -190,9 +197,12 @@ export async function POST(req: Request) {
     if (!match) throw new Error("No JSON in reply.");
     parsed = JSON.parse(match[0]) as IdentifyResult;
   } catch (e) {
+    // Full error stays server-side; the client gets a generic line —
+    // SDK error strings can carry request IDs / internals we don't
+    // want echoed into the browser.
     console.error("[ink/identify] failed:", e);
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Vision call failed." },
+      { error: "Vision call failed — try another photo." },
       { status: 502 },
     );
   }

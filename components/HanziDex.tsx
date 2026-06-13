@@ -6,6 +6,7 @@ import { read, useProgress } from "@/lib/progress";
 import { readPlacement } from "@/lib/placement";
 import type { Word, HSKLevel } from "@/lib/curriculum";
 import AchievementStrip from "@/components/AchievementStrip";
+import EmptyHanzi from "@/components/EmptyHanzi";
 
 type Strength = "locked" | "fresh" | "learning" | "known" | "mastered";
 
@@ -162,8 +163,16 @@ export default function HanziDex() {
       </div>
 
       {visible.length === 0 && (
-        <div className="rounded-2xl bg-muted/40 text-muted-foreground text-sm text-center py-12 italic">
-          Nothing here yet.
+        <div className="relative rounded-2xl bg-muted/30 py-16 overflow-hidden">
+          <EmptyHanzi char="无" size={200} />
+          <div className="relative z-10 text-center px-6">
+            <div className="text-base font-extrabold tracking-tight mb-1">
+              Nothing matches.
+            </div>
+            <div className="text-xs text-muted-foreground">
+              Try a different level or status filter.
+            </div>
+          </div>
         </div>
       )}
     </div>

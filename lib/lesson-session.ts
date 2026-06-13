@@ -1,7 +1,7 @@
 import type { HSKLevel, Word } from "@/lib/curriculum";
 import { grades } from "@/lib/curriculum";
 
-export type Exercise =
+export type Exercise = (
   | { kind: "meaning"; word: Word; choices: string[]; choiceWords: Word[]; answerIdx: number }
   | { kind: "pinyin"; word: Word; choices: string[]; choiceWords: Word[]; answerIdx: number }
   | { kind: "hanzi"; word: Word; choices: string[]; choiceWords: Word[]; answerIdx: number }
@@ -11,7 +11,14 @@ export type Exercise =
   // exercises stay bite-sized and the canvas can be a real size).
   // Completion is reported by hanzi-writer with a mistake count; the
   // exercise component dispatches success/failure to the lesson shell.
-  | { kind: "trace"; word: Word; targetChar: string };
+  | { kind: "trace"; word: Word; targetChar: string }
+) & {
+  /** True when this exercise was injected from the Mistake Bank — a
+   *  word the user got wrong in a PREVIOUS lesson, resurfaced here so
+   *  errors actually get re-practised instead of rotting in a list
+   *  the user never opens. Drives the "Review" chip in the UI. */
+  review?: boolean;
+};
 
 export const TARGET_LENGTH = 12;
 
@@ -135,9 +142,27 @@ function makeExercise(
  * where the user has already seen each character at least twice and
  * has a fighting chance of recall.
  */
-export function buildLessonSession(lessonWords: Word[]): Exercise[] {
+export function buildLessonSession(
+  lessonWords: Word[],
+  /** Words from the Mistake Bank to warm up with — up to 2 are
+   *  prepended as "Review" exercises before the lesson's own words.
+   *  This closes the loop the user pointed out: "错题不进入下一节课"
+   *  — mistakes used to rot in a list nobody opens; now they get
+   *  re-practised at the start of the very next lesson. */
+  reviewWords: Word[] = [],
+): Exercise[] {
   if (lessonWords.length === 0) return [];
   const distractorPool = buildDistractorPool(lessonWords);
+
+  // Review warm-up — up to 2 mistake words, each as a "meaning" MCQ
+  // (gentlest kind: recognise, don't produce). Flagged `review: true`
+  // so the lesson shell can show a "Review" chip explaining why this
+  // word appeared. Excluded from TARGET_LENGTH so the lesson's own
+  // content isn't squeezed.
+  const review: Exercise[] = reviewWords
+    .filter((rw) => !lessonWords.some((lw) => lw.hanzi === rw.hanzi))
+    .slice(0, 2)
+    .map((w) => ({ ...makeExercise(w, "meaning", distractorPool), review: true }));
 
   // First pass: one "meaning" exercise per word (introduction).
   const intro: Exercise[] = lessonWords.map((w) =>
@@ -172,11 +197,15 @@ export function buildLessonSession(lessonWords: Word[]): Exercise[] {
     ki++;
   }
 
-  // Keep the first 2 intros up front; shuffle the rest; trace exercises
-  // anchor the end so they're the climax, not buried mid-stream.
+  // Review warm-up first, then the first 2 intros, then shuffled body,
+  // then traces as the climax. Reviews ride ON TOP of TARGET_LENGTH —
+  // +2 questions max, and only when the user actually has mistakes.
   const head = intro.slice(0, 2);
   const body = shuffle([...intro.slice(2), ...mixed]);
-  return [...head, ...body, ...traces].slice(0, TARGET_LENGTH);
+  return [...review, ...head, ...body, ...traces].slice(
+    0,
+    TARGET_LENGTH + review.length,
+  );
 }
 
 /** Pick the best lesson words to trace. Prefers single-character words

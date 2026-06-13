@@ -99,6 +99,28 @@ export default function LevelPickerPage() {
 
   const [selected, setSelected] = useState<string | null>(null);
   const [testingLevel, setTestingLevel] = useState<HSKCourseLevel | null>(null);
+  // User audit #12: "注册完的欢迎仪式". When a brand-new account just
+  // signed up, the auth handler in LoginCard sets
+  // sessionStorage["ink.just-signed-up"] = "1" and routes them HERE.
+  // Without this, they land directly on the level question with no
+  // acknowledgement that they JUST joined. Show a one-screen ceremony
+  // ("Welcome to Ink") that they tap through, then fall into the
+  // normal level picker. Flag is consumed on dismiss so coming back
+  // to /onboarding/level later doesn't re-trigger.
+  const [showWelcome, setShowWelcome] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("ink.just-signed-up") === "1") {
+        setShowWelcome(true);
+      }
+    } catch {}
+  }, []);
+  const dismissWelcome = () => {
+    try {
+      window.sessionStorage.removeItem("ink.just-signed-up");
+    } catch {}
+    setShowWelcome(false);
+  };
 
   // Reuse any existing onboarding state to not clobber prior goal /
   // displayName when persisting.
@@ -142,6 +164,70 @@ export default function LevelPickerPage() {
     // onboarding state is written either way.
     if (opt.targetHsk) setTestingLevel(opt.targetHsk);
   };
+
+  // ── Phase: post-signup welcome ceremony (#12) ─────────────────
+  if (showWelcome) {
+    return (
+      <div
+        className="min-h-[100dvh] flex flex-col items-center justify-center px-6 text-center relative overflow-hidden"
+        style={{
+          background:
+            "radial-gradient(circle at 30% 20%, var(--cinnabar-soft) 0%, var(--background) 55%), radial-gradient(circle at 80% 90%, var(--breeze-soft) 0%, transparent 55%)",
+        }}
+      >
+        {/* Confetti dots */}
+        <span aria-hidden style={{ position: "absolute", top: "12%", left: "20%", width: 12, height: 12, borderRadius: 999, background: "var(--cinnabar)", opacity: 0.6 }} />
+        <span aria-hidden style={{ position: "absolute", top: "18%", right: "16%", width: 9, height: 9, borderRadius: 999, background: "var(--jade)", opacity: 0.7 }} />
+        <span aria-hidden style={{ position: "absolute", bottom: "22%", left: "14%", width: 8, height: 8, borderRadius: 999, background: "var(--breeze-deep)", opacity: 0.55 }} />
+        <span aria-hidden style={{ position: "absolute", bottom: "30%", right: "22%", width: 11, height: 11, borderRadius: 999, background: "var(--cinnabar-deep)", opacity: 0.5 }} />
+
+        <div
+          aria-hidden
+          className="mb-6 grid place-items-center"
+          style={{
+            width: 128,
+            height: 128,
+            borderRadius: 999,
+            background: "var(--cinnabar)",
+            color: "#fff",
+            fontFamily: "var(--font-hanzi-sans), 'PingFang SC', sans-serif",
+            fontSize: 64,
+            fontWeight: 800,
+            lineHeight: 1,
+            boxShadow: "0 10px 0 var(--cinnabar-deep), 0 24px 40px -12px rgba(192,57,43,0.45)",
+            animation: "welcome-pop 720ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both",
+          }}
+        >
+          墨
+        </div>
+        <div className="text-[11px] uppercase tracking-[0.32em] font-bold text-cinnabar-deep mb-3">
+          Welcome to Ink
+        </div>
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-3 leading-tight max-w-sm">
+          You&apos;re in. Let&apos;s find your level.
+        </h1>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-8 max-w-xs">
+          One quick question, then your first lesson. We&apos;ll learn how you
+          learn as you go.
+        </p>
+        <button
+          type="button"
+          onClick={dismissWelcome}
+          className="press inline-flex items-center justify-center h-14 px-10 rounded-full bg-cinnabar text-white text-[16px] font-extrabold tracking-tight"
+          style={{ boxShadow: "0 6px 0 var(--cinnabar-deep)" }}
+        >
+          Let&apos;s go →
+        </button>
+        <style jsx>{`
+          @keyframes welcome-pop {
+            0%   { opacity: 0; transform: scale(0.6) rotate(-8deg); }
+            60%  { opacity: 1; transform: scale(1.08) rotate(3deg); }
+            100% { opacity: 1; transform: scale(1) rotate(0); }
+          }
+        `}</style>
+      </div>
+    );
+  }
 
   // ── Phase: PlacementTest mounted ────────────────────────────────
   if (testingLevel !== null) {

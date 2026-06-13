@@ -181,7 +181,9 @@ export default function TodayFeed() {
             is static content, this is exactly where we exploit it. ─── */}
       <DailyPulseCard level={level} />
 
-      {/* ─── 3. Mò Mò letter — always there, daily content ─── */}
+      {/* ─── 3. Mò Mò letter — HIDDEN (Strategy 1 "cut 50%"). The
+                diary surface is half-baked; entry pulled until it
+                ships properly. Code preserved for revival.
       <FeedCard
         href="/momo/diary"
         icon="信"
@@ -190,6 +192,7 @@ export default function TodayFeed() {
         title="A letter from Mò Mò"
         sub="Today's diary, written for you"
       />
+      ─── */}
 
       {/* ─── 4. Daily challenge — countdown to reset ─── */}
       <FeedCard
@@ -212,8 +215,9 @@ export default function TodayFeed() {
         badge={mounted ? `${Math.round((lessonsDone / course.totalLessons) * 100)}%` : undefined}
       />
 
-      {/* ─── 6. Tier-up nudge — only when within 40 LP of next sub-tier.
-              The badge shows exactly how many LP away you are. ─── */}
+      {/* ─── 6. Tier-up nudge — HIDDEN (Strategy 1). Points to /duel
+                which is the multiplayer feature on pause until rooms
+                are reliable. Card preserved for revival.
       {showTierNudge && (
         <FeedCard
           href="/duel"
@@ -225,6 +229,7 @@ export default function TodayFeed() {
           badge={`${lpToNext}`}
         />
       )}
+      ─── */}
     </FeedGroup>
   );
 }

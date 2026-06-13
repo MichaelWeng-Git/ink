@@ -61,14 +61,112 @@ export function outfitById(id: string): Outfit | undefined {
 }
 
 /** Roll one outfit using rarity-weighted random. */
-export function pullOutfit(): Outfit {
+export function pullOutfit(packId?: string): Outfit {
+  // Restrict the pool to the picked pack's contents if the user opened
+  // a themed pack; otherwise pull from the full catalogue. Inside the
+  // pool we STILL respect rarity weights so legendaries stay scarce.
+  const pack = packId ? PACKS.find((p) => p.id === packId) : null;
+  const pool = pack
+    ? OUTFITS.filter((o) => pack.outfitIds.includes(o.id))
+    : OUTFITS;
   const r = Math.random() * 100;
   let bucket: Rarity = "common";
   if (r < RARITY_WEIGHT.legendary) bucket = "legendary";
   else if (r < RARITY_WEIGHT.legendary + RARITY_WEIGHT.rare) bucket = "rare";
-  const pool = OUTFITS.filter((o) => o.rarity === bucket);
-  return pool[Math.floor(Math.random() * pool.length)];
+  let byBucket = pool.filter((o) => o.rarity === bucket);
+  // Pack might not contain that rarity → fall back stepwise so we
+  // ALWAYS return something. Order: rare → common → whole pool.
+  if (byBucket.length === 0) byBucket = pool.filter((o) => o.rarity === "rare");
+  if (byBucket.length === 0) byBucket = pool.filter((o) => o.rarity === "common");
+  if (byBucket.length === 0) byBucket = pool;
+  return byBucket[Math.floor(Math.random() * byBucket.length)];
 }
 
 /** Pack price in coins. Single-pull pack for v1. */
 export const PACK_PRICE = 50;
+
+/* ─── Themed packs ──────────────────────────────────────────────────
+ *
+ * User: "你不是要不同等级的包，是要不同主题的". Each pack picks
+ * a SUBSET of OUTFITS (theme-coherent) and the user opens THAT pack
+ * to get a charm from that theme. Rarity still drives odds inside the
+ * pack — so a legendary in a 4-outfit pack is much rarer than in the
+ * full catalogue.
+ *
+ * Visual identity per pack drives the cover tile (PackTile in Vault):
+ *   - cover    : two CSS gradient stops (start → end)
+ *   - hanzi    : the giant watermark character on the cover
+ *   - accent   : ribbon / button accent color
+ */
+export type Pack = {
+  id: string;
+  /** English name shown on tile + reveal. */
+  name: string;
+  /** Hanzi name (smaller, beneath). */
+  nameZh: string;
+  /** 1-line description shown on tile. */
+  blurb: string;
+  /** Big watermark glyph on the cover. */
+  hanzi: string;
+  /** Gradient stops, top-left → bottom-right. Used when `coverImage`
+   *  is not provided, OR as the colour-matched fallback / background
+   *  while the image is loading. */
+  cover: { from: string; to: string };
+  /** Accent button + ribbon colour (deep). */
+  accent: string;
+  /** Optional path to a real cover image. When set, the booster-pack
+   *  tile renders <img> instead of the CSS gradient face. Should be a
+   *  2:3 portrait PNG/JPG placed under /public (e.g. /packs/garden.png).
+   *  Generated at 1024×1536; CSS clips the zig-zag tear strip at top
+   *  and bottom, so leave ~10% safe area on those edges. */
+  coverImage?: string;
+  /** Pool of outfits this pack can drop. */
+  outfitIds: string[];
+};
+
+export const PACKS: Pack[] = [
+  {
+    id: "garden",
+    name: "Garden",
+    nameZh: "庭园包",
+    blurb: "Tea, bamboo, koi — the quiet courtyard.",
+    hanzi: "园",
+    cover: { from: "#6b8e5a", to: "#a8c98a" },
+    accent: "#3f5d35",
+    coverImage: "/packs/garden.png",
+    outfitIds: ["bamboo", "tea-master", "fan", "koi-charm"],
+  },
+  {
+    id: "festival",
+    name: "Festival",
+    nameZh: "节日包",
+    blurb: "Lanterns, scarves and lunar nights.",
+    hanzi: "节",
+    cover: { from: "#c8362d", to: "#f3b14a" },
+    accent: "#8a1f18",
+    coverImage: "/packs/festival.png",
+    outfitIds: ["lantern", "scarf", "straw-hat", "moon-rabbit"],
+  },
+  {
+    id: "scholar",
+    name: "Scholar",
+    nameZh: "文人包",
+    blurb: "Ink, brushes, and the patient study.",
+    hanzi: "文",
+    cover: { from: "#1a2440", to: "#4a5a8a" },
+    accent: "#0d1227",
+    coverImage: "/packs/scholar.png",
+    outfitIds: ["glasses", "ink-brush", "fan", "phoenix"],
+  },
+  {
+    id: "mythic",
+    name: "Mythic",
+    nameZh: "神兽包",
+    blurb: "Dragons, phoenix, koi — legends only.",
+    hanzi: "神",
+    cover: { from: "#7a4dbf", to: "#e0a32c" },
+    accent: "#3d2169",
+    coverImage: "/packs/mythic.png",
+    outfitIds: ["dragon-robe", "phoenix", "koi-charm", "moon-rabbit"],
+  },
+];

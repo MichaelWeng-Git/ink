@@ -34,7 +34,9 @@ export default function TopRightControls() {
       <div className="mr-auto" />
       <SyncChip />
       <CommandTrigger variant="icon" />
-      <RankCrownChip />
+      {/* RankCrownChip hidden — points to /duel which is paused
+          (Strategy 1). Restore when multiplayer rooms ship. */}
+      {/* <RankCrownChip /> */}
       <AuthMenu />
     </header>
   );

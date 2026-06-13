@@ -408,13 +408,14 @@ export default function InkRumble() {
     <div
       style={{
         background: "var(--background)",
-        minHeight: "100dvh",
-        // No more safe-area top here — the global mobile header is
-        // now visible on game pages (it carries its own safe-area
-        // inset) so doubling the padding was leaving a huge white
-        // band at the top. User: "你那个 background 上面明明有那
-        // 么大空间，你就不能把那个移上去吗？". Game wrapper now
-        // starts flush against the header.
+        // Was minHeight: 100dvh — that left whatever space was below
+        // the content as scrollable empty page. User: "下面下滑既然
+        // 没有东西，就不要让用户下滑了，把下滑这个动作锁死".
+        // Pin to viewport height + clip overflow so the page never
+        // scrolls, even if Safari's rubber-band gesture tries to.
+        height: "100dvh",
+        overflow: "hidden",
+        overscrollBehavior: "none",
       }}
     >
     <div className="mx-auto max-w-xl px-2 sm:px-3 pt-2 pb-2 fade-up">
@@ -898,35 +899,21 @@ function WordGrid({
           if (!wA) return null;
           const rA = Math.floor(idxA / GRID_COLS), colA = idxA % GRID_COLS;
           const rB = Math.floor(idxB / GRID_COLS), colB = idxB % GRID_COLS;
-          // Stagger compensation. Odd rows are translated +0.5 columns
-          // in CSS and overlap ~6% vertically via margin-top:-6%. The
-          // SVG viewBox is GRID_COLS × GRID_ROWS but the rendered
-          // layout is denser, so we project tile centres into THAT
-          // visual space:
-          //   x = col + 0.5 + (row % 2 === 1 ? 0.5 : 0)
-          //   y = row * 0.94 + 0.5  (vertical squeeze matches CSS)
-          // Without this the chain lines pointed to ghost positions
-          // off to the side of the actual tiles.
-          const Y_SQUEEZE = 0.94;
-          const x1 = colA + 0.5 + (rA % 2 === 1 ? 0.5 : 0);
-          const y1 = rA * Y_SQUEEZE + 0.5;
-          const x2 = colB + 0.5 + (rB % 2 === 1 ? 0.5 : 0);
-          const y2 = rB * Y_SQUEEZE + 0.5;
           // Double-stroke: dark halo underneath + bright white line on top.
           // Reads cleanly against any tile colour.
           return (
             <g key={i}>
               <line
-                x1={x1} y1={y1}
-                x2={x2} y2={y2}
+                x1={colA + 0.5} y1={rA + 0.5}
+                x2={colB + 0.5} y2={rB + 0.5}
                 stroke="rgba(15, 18, 28, 0.35)"
                 strokeWidth={10}
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
               />
               <line
-                x1={x1} y1={y1}
-                x2={x2} y2={y2}
+                x1={colA + 0.5} y1={rA + 0.5}
+                x2={colB + 0.5} y2={rB + 0.5}
                 stroke="#fff"
                 strokeWidth={6}
                 strokeLinecap="round"
@@ -937,55 +924,19 @@ function WordGrid({
         })}
       </svg>
 
-      {/* The grid — staggered Ratio-Rumble-style.
-       *
-       * Odd rows get translated half a tile to the right (CSS only)
-       * and the rows overlap slightly vertically so the layout reads
-       * as honeycomb rather than a chessboard. Data stays flat 5×5
-       * row-major; only the VISUAL offset changes. SVG connection
-       * lines above still use the same idx → (row, col) math because
-       * they share the same viewBox.
-       *
-       * User: "Ratio Rumble 连线的可能比它更多，因为它的排列顺序是
-       * 不一样的，Ratio Rumble 是那种穿插的形式". For now just the
-       * visual stagger — neighbour rules still cardinal because the
-       * pre-computed neighbour map hasn't been rewritten for offset
-       * rows yet. Diagonals coming as a follow-up.
-       */}
-      <div className="relative" style={{ zIndex: 1 }}>
-        {Array.from({ length: GRID_ROWS }, (_, r) => {
-          const offset = r % 2 === 1;
-          return (
-            <div
-              key={`row-${r}`}
-              className="grid gap-1 sm:gap-1.5"
-              style={{
-                gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))`,
-                transform: offset
-                  ? `translateX(calc((100% / ${GRID_COLS}) / 2))`
-                  : "none",
-                // Overlap rows by ~6% so the layout packs vertically
-                // and the honeycomb feel comes through.
-                marginTop: r === 0 ? 0 : "-6%",
-              }}
-            >
-              {grid.slice(r * GRID_COLS, (r + 1) * GRID_COLS).map((w, ci) => {
-                const idx = r * GRID_COLS + ci;
-                if (w === null) {
-                  return (
-                    <div
-                      key={idx}
-                      data-cell={idx}
-                      className="rounded-2xl"
-                      style={{
-                        aspectRatio: "1 / 1",
-                        background: "rgba(255,255,255,0.04)",
-                        border: "1.5px dashed rgba(255,255,255,0.10)",
-                      }}
-                      aria-hidden
-                    />
-                  );
-                }
+      {/* The grid itself */}
+      <div
+        className="grid gap-1 sm:gap-1.5 relative"
+        style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))`, zIndex: 1 }}
+      >
+        {grid.map((w, idx) => {
+          if (w === null) {
+            return (
+              <div key={idx} data-cell={idx} className="rounded-2xl"
+                style={{ aspectRatio: "1 / 1", background: "rgba(255,255,255,0.04)", border: "1.5px dashed rgba(255,255,255,0.10)" }}
+                aria-hidden />
+            );
+          }
           const c = roleColor(w.role);
           const pos = chainPos.get(idx);
           const inChain = pos !== undefined;
@@ -1081,9 +1032,6 @@ function WordGrid({
                 {w.hanzi}
               </div>
             </button>
-          );
-              })}
-            </div>
           );
         })}
       </div>

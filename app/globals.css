@@ -694,8 +694,13 @@ button:not(:disabled):not([data-no-press]):active,
 [role="button"]:not([data-no-press]):active,
 summary:active,
 label[role="button"]:active {
-  transform: translateY(1px) scale(0.99);
-  filter: brightness(0.97);
+  /* Deeper dip + dim — user: "每个能点的东西都要把它做成像按键
+     一样". 1px was too subtle to feel tactile, especially on dense
+     list items (FeedCard, charm tiles, lesson nodes). 2px + a
+     stronger brightness shift gives every interactive thing a real
+     "I just pressed something" reaction. */
+  transform: translateY(2px) scale(0.985);
+  filter: brightness(0.93);
 }
 /* Anything explicitly using btn-duo / .press already animates more
    aggressively (3 px translate, 0.985 scale). Don't double-fire — the

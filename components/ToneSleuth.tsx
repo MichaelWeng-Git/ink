@@ -123,6 +123,13 @@ export default function ToneSleuth() {
   const [lives, setLives] = useState(STARTING_LIVES);
   const [best, setBest] = useState(0);
   const [splash, setSplash] = useState<{ id: number; ok: boolean } | null>(null);
+  // User audit #5: "Tone Sleuth 真做听音模式". With the hanzi visible
+  // the tone marks on the pinyin give the answer away — the game
+  // tests reading, not listening. Earphone mode hides BOTH hanzi and
+  // pinyin until reveal so the player has to ID the corrupted tone
+  // from audio alone. Off by default so the regular case mode is
+  // unchanged for existing players; toggled from the playing card.
+  const [earOnly, setEarOnly] = useState(false);
   const startedAtRef = useRef<number>(0);
 
   useEffect(() => {
@@ -335,17 +342,36 @@ export default function ToneSleuth() {
               revealed={stage === "revealed"}
               isCulprit={i === correctIdx}
               onPick={() => reveal(i)}
+              hideChar={earOnly}
             />
           ))}
         </div>
 
-        <div className="flex justify-center">
+        <div className="flex justify-center gap-2 flex-wrap">
           <button
             type="button"
             onClick={() => void playAudio(puzzle.trueSentence)}
             className="press inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
           >
             ↻ Replay audio
+          </button>
+          {/* Ear-only mode toggle (audit #5). Eye icon flips to ear when
+              characters are hidden — visual hint that you're now
+              relying on hearing. */}
+          <button
+            type="button"
+            onClick={() => setEarOnly((v) => !v)}
+            className="press inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-xs font-extrabold transition-colors"
+            style={{
+              background: earOnly ? "var(--breeze-deep)" : "transparent",
+              color: earOnly ? "#fff" : "var(--breeze-deep)",
+              border: earOnly
+                ? "1px solid var(--breeze-deep)"
+                : "1.5px dashed color-mix(in srgb, var(--breeze-deep) 50%, transparent)",
+            }}
+            aria-pressed={earOnly}
+          >
+            {earOnly ? "👂 Ear-only on" : "👂 Ear-only"}
           </button>
         </div>
       </div>
@@ -587,14 +613,20 @@ function Suspect({
   revealed,
   isCulprit,
   onPick,
+  hideChar = false,
 }: {
   char: Char;
   picked: boolean;
   revealed: boolean;
   isCulprit: boolean;
   onPick: () => void;
+  /** Ear-only mode (audit #5). When true, hide hanzi + pinyin until
+   *  the round is revealed, forcing the user to ID the tone purely by
+   *  what they heard. */
+  hideChar?: boolean;
 }) {
   const showTrueTone = revealed && isCulprit;
+  const concealed = hideChar && !revealed;
 
   let bg = "var(--background)";
   let border = "2px solid var(--border)";
@@ -631,22 +663,28 @@ function Suspect({
         className="font-hanzi text-4xl sm:text-5xl leading-none mb-1"
         style={{
           fontWeight: 600,
-          color: "var(--foreground)",
+          color: concealed ? "transparent" : "var(--foreground)",
+          textShadow: concealed
+            ? "0 0 22px color-mix(in srgb, var(--foreground) 35%, transparent)"
+            : "none",
+          letterSpacing: concealed ? "-0.05em" : "normal",
         }}
       >
-        {char.hanzi}
+        {concealed ? "？" : char.hanzi}
       </div>
       <div
         className="text-xs tabular-nums font-semibold"
         style={{
-          color:
-            revealed && isCulprit
+          color: concealed
+            ? "transparent"
+            : revealed && isCulprit
               ? "var(--cinnabar-deep)"
               : "var(--muted-foreground)",
           textDecoration: revealed && isCulprit ? "line-through" : "none",
+          letterSpacing: concealed ? "0.4em" : "normal",
         }}
       >
-        {char.pinyin}
+        {concealed ? "···" : char.pinyin}
       </div>
       {showTrueTone && (
         <div

@@ -7,7 +7,8 @@ import Sheet from "@/components/ui/Sheet";
 import { Volume2 } from "lucide-react";
 import type { Lesson, Word } from "@/lib/curriculum";
 import { buildLessonSession, type Exercise } from "@/lib/lesson-session";
-import { rateWord, setLessonProgress, setQuizResult, logMistake, lessonMastery } from "@/lib/progress";
+import { rateWord, setLessonProgress, setQuizResult, logMistake, lessonMastery, mistakeList } from "@/lib/progress";
+import { findWord } from "@/lib/all-words";
 import { recordActivity } from "@/lib/streak";
 import { creditLessonCompletion, type LessonRewardResult } from "@/lib/wallet";
 import { markLessonToday } from "@/lib/notifications";
@@ -55,9 +56,25 @@ export default function LessonSession({
   nextHref?: string;
 }) {
   const router = useRouter();
+  // Mistake-Bank warm-ups — read in an effect (localStorage is
+  // client-only; reading during render would desync SSR HTML from the
+  // client and trip hydration). The lesson opens on the intro splash,
+  // so swapping the exercise list right after mount is invisible: the
+  // user can't have started answering yet.
+  const [reviewWords, setReviewWords] = useState<Word[]>([]);
+  useEffect(() => {
+    try {
+      setReviewWords(
+        mistakeList()
+          .map((m) => findWord(m.hanzi))
+          .filter((w): w is Word => !!w)
+          .slice(0, 2),
+      );
+    } catch {}
+  }, [lesson.id]);
   const exercises = useMemo(
-    () => buildLessonSession(lesson.words),
-    [lesson.id, lesson.words],
+    () => buildLessonSession(lesson.words, reviewWords),
+    [lesson.id, lesson.words, reviewWords],
   );
 
   const [i, setI] = useState(0);
@@ -161,6 +178,8 @@ export default function LessonSession({
     // suppresses the "your streak is at risk" notification that would
     // otherwise fire at 19:00.
     markLessonToday();
+    // Tick the Daily Quest "lesson" box (idempotent).
+    void import("@/lib/daily-quest").then((m) => m.markQuest("lesson"));
     // Award lesson-completion coins. Idempotent inside the wallet
     // module: first clear earns 10-20 (accuracy-scaled), replays
     // earn 2 once per day per lesson. Result lives in component
@@ -194,6 +213,13 @@ export default function LessonSession({
   const applyScore = (passed: boolean, word: Word) => {
     setRevealed(true);
     if (passed) {
+      // Review words live in the Mistake Bank until RECOVERY_TARGET
+      // consecutive correct answers. A correct in-lesson review counts
+      // toward graduation — without this, the warm-up question would
+      // be cosmetic and the word would haunt every future lesson.
+      if (ex?.review) {
+        try { rateWord(word.hanzi, "good"); } catch {}
+      }
       setCorrectCount((c) => c + 1);
       setCombo((c) => {
         const next = c + 1;
@@ -251,6 +277,11 @@ export default function LessonSession({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!kbReady || phase !== "playing" || !ex) return;
+      // Held-down Enter auto-repeats ~30×/s — without this guard it
+      // machine-guns CHECK → CONTINUE → CHECK across questions faster
+      // than the UI can paint, and the user "answers" questions they
+      // never saw. One physical keypress = one action.
+      if (e.repeat) return;
       const t = e.target as HTMLElement | null;
       const tag = t?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || t?.isContentEditable) return;
@@ -581,8 +612,25 @@ function ExerciseView({
     // bigger label margin → tighter, and choice tiles below get larger
     // padding + bigger font.
     <div className={`px-0.5 sm:px-3 ${shake ? "shake" : ""}`}>
-      <div className="text-[14px] sm:text-[15px] font-extrabold text-foreground/90 tracking-tight mb-3 sm:mb-4">
-        {promptLabel}
+      <div className="flex items-center gap-2 mb-3 sm:mb-4">
+        {/* "Review" chip — this word came from the Mistake Bank, not
+            this lesson. Without the chip users think "why is this
+            word here, it's not in my unit" (it isn't — it's their
+            own past mistake coming back for a second chance). */}
+        {ex.review && (
+          <span
+            className="inline-flex items-center h-6 px-2.5 rounded-full text-[10px] uppercase tracking-[0.22em] font-extrabold"
+            style={{
+              background: "var(--apricot, #f3b14a)",
+              color: "#5a3b06",
+            }}
+          >
+            ↻ Review
+          </span>
+        )}
+        <span className="text-[14px] sm:text-[15px] font-extrabold text-foreground/90 tracking-tight">
+          {promptLabel}
+        </span>
       </div>
       <Prompt ex={ex} />
 
@@ -1117,43 +1165,56 @@ function DoneView({
         <Stat label="Time" value={`${elapsedSec}s`} sub="" />
       </div>
 
-      {/* CTAs: primary is always "Continue → /today" (the home lesson
-          tree) — the user explicitly asked for one tap back to the main
-          page after finishing a lesson, not a detour through the grade
-          index. Previously this had a "Back to lessons" link that went
-          to /grade/<n>, which the user perceived as "first word" — a
-          completely unfamiliar page. Killed.
+      {/* CTAs — two distinct destinations, NOT one ambiguous "Continue":
+            • "Continue →"     → next lesson in the unit (if there is one)
+            • "Back to home"   → /today path home
 
-          If there's a nextHref (the next sequential lesson), expose it
-          as a SECONDARY ghost button so power users can string lessons
-          back-to-back, but it doesn't compete with the home CTA.
+          User: "completed a unit, the button should either say
+          'continue' and go to the next unit, or say 'back to home'".
+          The old layout always said "Continue" but actually went to
+          /today, which was misleading. Now the label matches the
+          destination exactly.
 
-          The unused `grade` prop on this component is now legitimately
-          unused but kept to avoid touching all callers. */}
-      {/* Yellow/honey CTA per user "yellow button". The btn-duo-jade
-          (green) variant didn't feel "earned" enough — switching to
-          a cinnabar (honey-yellow under the current palette) hard-
-          ledge button matches every other primary action in the
-          app (Mò Mò Type, game Back chips, Vault buy buttons). */}
-      <div className="flex flex-col items-stretch gap-2 w-full max-w-xs mx-auto">
-        <Link
-          href="/today"
-          onClick={hapticTap}
-          className="press inline-flex items-center justify-center h-14 px-7 rounded-full text-white text-base font-extrabold tracking-tight"
-          style={{
-            background: "var(--cinnabar)",
-            boxShadow: "0 5px 0 var(--cinnabar-deep)",
-          }}
-        >
-          Continue →
-        </Link>
-        {nextHref && (
+          Extra top margin (mt-4) per user "把它位置往下放一点" —
+          gives the buttons a clear break from the stats grid above
+          so the thumb finds them naturally. */}
+      <div className="flex flex-col items-stretch gap-2.5 w-full max-w-xs mx-auto mt-4">
+        {nextHref ? (
+          <>
+            {/* Has next lesson → Continue is primary (most users want
+                to keep going), Back to home is secondary ghost. */}
+            <Link
+              href={nextHref}
+              onClick={hapticTap}
+              className="press inline-flex items-center justify-center h-14 px-7 rounded-full text-white text-base font-extrabold tracking-tight"
+              style={{
+                background: "var(--cinnabar)",
+                boxShadow: "0 5px 0 var(--cinnabar-deep)",
+              }}
+            >
+              Continue →
+            </Link>
+            <Link
+              href="/today"
+              onClick={hapticTap}
+              className="btn-duo btn-duo-ghost btn-duo-sm"
+            >
+              Back to home
+            </Link>
+          </>
+        ) : (
+          /* End of the unit → only Back to home, but as the big
+             primary cinnabar button so it doesn't feel demoted. */
           <Link
-            href={nextHref}
+            href="/today"
             onClick={hapticTap}
-            className="btn-duo btn-duo-ghost btn-duo-sm"
+            className="press inline-flex items-center justify-center h-14 px-7 rounded-full text-white text-base font-extrabold tracking-tight"
+            style={{
+              background: "var(--cinnabar)",
+              boxShadow: "0 5px 0 var(--cinnabar-deep)",
+            }}
           >
-            Next lesson →
+            Back to home
           </Link>
         )}
       </div>

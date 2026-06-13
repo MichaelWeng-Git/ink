@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit, tooManyResponse } from "@/lib/rate-limit";
 import Anthropic from "@anthropic-ai/sdk";
 import { getSupabaseAdmin } from "@/lib/supabase";
 
@@ -109,6 +110,11 @@ const PERSONA = (hsk: number, memories: string[]) => {
 const MAX_FACTS_PER_USER = 40;
 
 export async function POST(req: NextRequest) {
+  // Cost fuse — 20 Mò Mò turns/min per IP is far above any human
+  // conversation pace but stops scripted loops from draining the
+  // Claude budget.
+  if (!rateLimit(req, "momo", 20)) return tooManyResponse();
+
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -173,7 +179,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const anthropic = new Anthropic({ apiKey });
+  // 12s hard timeout — Mò Mò is a "voice call"; if Claude hasn't
+  // answered in 12s the call already feels dead, so fail fast and let
+  // the client show its retry UI instead of hanging to Vercel's 30s.
+  const anthropic = new Anthropic({ apiKey, timeout: 12_000, maxRetries: 1 });
 
   let parsed: MomoReply;
   try {

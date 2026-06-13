@@ -92,7 +92,10 @@ type Bundle = {
   // were on-device-only; now they ride in the cloud bundle so a new
   // device signing in inherits the full history.
   lens?: LensEntry[];
-  streak?: { days: string[] };
+  // v5: streak now carries the freeze inventory too (count + protected
+  // dates). Freezes were device-local before — bought on phone A,
+  // missing on phone B. Optional field so v4 remote bundles still parse.
+  streak?: { days: string[]; freezes?: { count: number; protected: string[] } };
   gamePlays?: Record<string, number>;
   // v4 additions — Vault economy. Coins survive devices; outfit
   // collection + equipped slot do too. Without these, a user could
@@ -105,7 +108,7 @@ type Bundle = {
   v?: number;
 };
 
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 const emptyProgress: Progress = {
   words: {},

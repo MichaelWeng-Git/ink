@@ -28,7 +28,9 @@ export function allPlays(): Plays {
 }
 
 export function recordPlay(id: string): void {
-  if (typeof localStorage === "undefined") return;
+  // Guard on window (not just localStorage) — the body also calls
+  // window.dispatchEvent, so this is the accurate SSR check.
+  if (typeof window === "undefined") return;
   try {
     const p = read();
     p[id] = (p[id] ?? 0) + 1;
@@ -55,6 +57,10 @@ export function recordPlayCompletion(id: string): void {
   void import("@/lib/wallet")
     .then((m) => m.creditCoinsCapped(3, "gamePlay", 30))
     .catch(() => {});
+  // Tick the Daily Quest "game" box (idempotent).
+  void import("@/lib/daily-quest")
+    .then((m) => m.markQuest("game"))
+    .catch(() => {});
   // Reuse the play counter event so subscribers can refresh their
   // "you've played N times" stats based on completions, not opens.
   try { window.dispatchEvent(new Event(EVT)); } catch {}
@@ -72,7 +78,7 @@ export function getAllPlays(): Plays {
 /** Sync support — overwrite plays from a merged remote snapshot. Fires
  *  the same event recordPlay does so any subscribed UI refreshes. */
 export function setAllPlays(plays: Plays): void {
-  if (typeof localStorage === "undefined") return;
+  if (typeof window === "undefined") return;
   try {
     localStorage.setItem(KEY, JSON.stringify(plays));
     window.dispatchEvent(new Event(EVT));

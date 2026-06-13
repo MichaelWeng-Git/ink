@@ -93,10 +93,13 @@ export default function TodayTopBar() {
         )}
       </Link>
 
-      {/* Greeting + day count */}
+      {/* Greeting + day count. greeting() reads the wall clock, so it
+          must only render after mount — the server's hour ≠ the
+          client's hour and React logs a hydration text mismatch.
+          Pre-mount we render "Hello" which matches on both sides. */}
       <div className="min-w-0 flex-1">
         <div className="text-base font-extrabold tracking-tight truncate leading-tight">
-          {greeting()}
+          {mounted ? greeting() : "Hello"}
           {name ? `, ${name}` : ""}.
         </div>
         <div className="text-[10px] uppercase tracking-[0.22em] text-muted-foreground font-bold mt-0.5">

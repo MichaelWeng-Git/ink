@@ -129,12 +129,12 @@ export default function MarketingHero() {
           </Link>
         </div>
 
-        {/* Quiet feature line — now real links so taps actually go
-            somewhere (they were inert <span>s before). */}
+        {/* Quiet feature line — Strategy 1 "cut 50%": Ranked Duel
+            and Tea-shop roleplay hidden until they're ship-quality.
+            Lead with the two surfaces that actually feel A-level
+            (chat + handwriting). */}
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-white/65">
           <FeatureLink href="/momo"  hanzi="墨" label="Mò Mò chat" />
-          <FeatureLink href="/duel"  hanzi="赛" label="Ranked duel" />
-          <FeatureLink href="/work"  hanzi="铺" label="Tea-shop roleplay" />
           <FeatureLink href="/write" hanzi="写" label="Handwriting" />
         </div>
       </div>

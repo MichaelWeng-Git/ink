@@ -13,6 +13,7 @@ import type { Word } from "@/lib/curriculum";
 import { splitPinyin, toneColor } from "@/lib/pinyin";
 import { speak } from "@/lib/speak";
 import { Volume2 } from "lucide-react";
+import EmptyHanzi from "@/components/EmptyHanzi";
 import BackButton from "@/components/ui/BackButton";
 
 function TonedPinyin({ pinyin }: { pinyin: string }) {
@@ -69,28 +70,33 @@ export default function MistakeBank() {
   }
 
   if (entries.length === 0) {
-    // Stripped empty state. Was: decorative 净 hanzi the size of a fist,
-    // dual-language headline, dashed-border footer with a back-to-lessons
-    // CTA — total cognitive load for a screen that's literally saying
-    // "nothing here". One sentence + a quiet link is honest.
+    // User: "#11 Empty state 配水墨字装饰" — empty page should LOOK
+    // intentional, not 404-ish. Big washed-out 净 hanzi behind the
+    // copy reinforces brand + makes "empty" feel like a reward
+    // ("everything's clean, nothing's missed").
     return (
-      <div className="fade-up">
+      <div className="fade-up relative min-h-[60vh] flex flex-col">
         <div className="mb-4">
           <BackButton fallbackHref="/practice" label="Back" variant="pill" />
         </div>
-        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-2">
-          Nothing here.
-        </h1>
-        <p className="text-sm text-muted-foreground leading-relaxed mb-5">
-          Missed words land here automatically. Get one right {RECOVERY_TARGET}
-          {" "}times in a row and it graduates.
-        </p>
-        <Link
-          href="/today"
-          className="text-sm font-bold text-foreground hover:text-cinnabar-deep underline underline-offset-4 decoration-2"
-        >
-          Back to lessons →
-        </Link>
+        <div className="relative flex-1 flex flex-col items-center justify-center text-center px-4">
+          <EmptyHanzi char="净" size={280} />
+          <div className="relative z-10 max-w-sm">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-2">
+              All clean.
+            </h1>
+            <p className="text-sm text-muted-foreground leading-relaxed mb-5">
+              Missed words land here automatically. Get one right {RECOVERY_TARGET}
+              {" "}times in a row and it graduates.
+            </p>
+            <Link
+              href="/today"
+              className="text-sm font-bold text-foreground hover:text-cinnabar-deep underline underline-offset-4 decoration-2"
+            >
+              Back to lessons →
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }

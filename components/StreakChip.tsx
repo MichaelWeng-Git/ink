@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useStreakState } from "@/lib/streak";
+import StreakCalendar from "@/components/StreakCalendar";
 
 /**
  * Streak chip — small pill in the top bar with a hand-drawn flame +
@@ -41,6 +42,10 @@ function useCountUp(target: number, durationMs = 600): number {
 export default function StreakChip() {
   const { count, litToday, broken } = useStreakState();
   const display = useCountUp(count);
+  // Tap → month calendar overlay (which days practised, which days a
+  // freeze saved). The chip was previously a passive <span>; turning
+  // it into a real button gives the streak a "place to live".
+  const [calOpen, setCalOpen] = useState(false);
   // Three visual states (per user spec):
   //   1. Today's already checked in → COLOURED chip, full count.
   //   2. Chain alive but today not yet checked in → GREY chip, still
@@ -50,33 +55,39 @@ export default function StreakChip() {
   const lit = litToday && !broken;
 
   return (
-    <span
-      role="status"
-      aria-label={
-        broken
-          ? "No streak yet"
-          : litToday
-            ? `${count}-day streak, today secured`
-            : `${count}-day streak, today not yet — finish a lesson to keep it`
-      }
-      title={
-        broken
-          ? "Start a streak — finish any lesson today"
-          : litToday
-            ? `${count}-day streak — keep it going`
-            : `${count}-day streak — finish a lesson today to extend it`
-      }
-      className="inline-flex items-center gap-1 h-9 px-2.5 rounded-full transition-colors"
-      style={{
-        background: lit ? "var(--cinnabar-soft)" : "var(--muted)",
-        color: lit ? "var(--cinnabar-deep)" : "var(--muted-foreground)",
-      }}
-    >
-      <Flame lit={lit} />
-      <span className="text-[13px] font-extrabold tabular-nums leading-none">
-        {display}
-      </span>
-    </span>
+    <>
+      <button
+        type="button"
+        onClick={() => setCalOpen(true)}
+        aria-label={
+          broken
+            ? "No streak yet — open calendar"
+            : litToday
+              ? `${count}-day streak, today secured — open calendar`
+              : `${count}-day streak, today not yet — open calendar`
+        }
+        title={
+          broken
+            ? "Start a streak — finish any lesson today"
+            : litToday
+              ? `${count}-day streak — keep it going`
+              : `${count}-day streak — finish a lesson today to extend it`
+        }
+        className="press inline-flex items-center gap-1 h-9 px-2.5 rounded-full transition-colors"
+        style={{
+          background: lit ? "var(--cinnabar-soft)" : "var(--muted)",
+          color: lit ? "var(--cinnabar-deep)" : "var(--muted-foreground)",
+          border: "none",
+          cursor: "pointer",
+        }}
+      >
+        <Flame lit={lit} />
+        <span className="text-[13px] font-extrabold tabular-nums leading-none">
+          {display}
+        </span>
+      </button>
+      {calOpen && <StreakCalendar onClose={() => setCalOpen(false)} />}
+    </>
   );
 }
 

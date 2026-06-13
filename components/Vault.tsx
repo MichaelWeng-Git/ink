@@ -12,13 +12,17 @@ import {
 import {
   OUTFITS,
   PACK_PRICE,
+  PACKS,
   RARITY_COLOR,
   RARITY_LABEL,
   pullOutfit,
   type Outfit,
+  type Pack,
 } from "@/lib/outfits";
 import { hapticTap, hapticTriumph, hapticError } from "@/lib/haptic";
 import { OutfitGlyph, OutfitLockGlyph } from "@/components/OutfitGlyphs";
+import InkBuddy from "@/components/InkBuddy";
+import { outfitById } from "@/lib/outfits";
 
 /**
  * /profile/vault — the Mò Mò 装扮 vault. Three stacked sections, single
@@ -41,7 +45,7 @@ export default function Vault() {
 
   const ownedSet = new Set(inv.owned);
 
-  const openPack = () => {
+  const openPack = (packId?: string) => {
     if (pulling) return;
     if (coins < PACK_PRICE) {
       hapticError();
@@ -56,7 +60,7 @@ export default function Vault() {
     }
     // Short delay so the press feels weighted, then reveal.
     window.setTimeout(() => {
-      const outfit = pullOutfit();
+      const outfit = pullOutfit(packId);
       const isNew = addOwned(outfit.id);
       if (!isNew) {
         // Dupe — small refund so the pack never feels like a total loss.
@@ -81,129 +85,60 @@ export default function Vault() {
         <BackButton fallbackHref="/profile" label="Back" variant="pill" />
       </div>
 
-      <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight mb-6">
-        Vault
-      </h1>
+      {/* ─── Apple Game Center-style header card ────────────────────
+          User: "你可以把它做成跟 GameKit 一模一样，布局什么都和它做
+          的差不多". Game Center's top of screen is a single hero card
+          with the player's avatar + name on a tinted background, then
+          stats inline. Here:
+            - Mò Mò avatar (with equipped charm overlay) = identity
+            - Wallet count = primary stat
+            - Daily / Game / Boss earn rates = secondary
+          This replaces the old "Vault" h1 + separate balance card —
+          everything that's about WHO YOU ARE lives in one frame, like
+          Game Center. */}
+      <ProfileHero coins={coins} equippedId={inv.equipped} />
 
-      {/* ── Balance hero ────────────────────────────────────────── */}
-      <section
-        className="rounded-3xl p-5 mb-6 relative overflow-hidden"
-        style={{
-          background:
-            "linear-gradient(180deg, var(--foreground) 0%, #1a1f3a 100%)",
-          color: "var(--background)",
-          boxShadow:
-            "0 12px 28px -10px rgba(13,17,36,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
-        }}
-      >
-        {/* faint big 金 glyph in the corner */}
-        <span
-          aria-hidden
-          className="absolute font-hanzi select-none pointer-events-none"
-          style={{
-            fontFamily: "var(--font-hanzi-script), 'Ma Shan Zheng', serif",
-            fontSize: 180,
-            right: -20,
-            top: -34,
-            color: "rgba(255,223,128,0.10)",
-            lineHeight: 0.85,
-          }}
-        >
-          金
-        </span>
-        <div className="relative">
-          <div
-            className="text-[10px] uppercase tracking-[0.42em] font-extrabold mb-1"
-            style={{ color: "rgba(245,239,222,0.6)" }}
-          >
-            Your balance
-          </div>
-          <div className="flex items-baseline gap-2">
-            <span
-              className="text-[64px] leading-none font-extrabold tabular-nums"
-              style={{ color: "#ffd57a" }}
-            >
-              {coins}
-            </span>
-            <span
-              className="font-hanzi text-xl"
-              style={{ color: "rgba(245,239,222,0.65)", fontWeight: 600 }}
-            >
-              金
-            </span>
-          </div>
-
-          <div
-            className="mt-4 pt-3 grid grid-cols-3 gap-2"
-            style={{ borderTop: "1px dashed rgba(245,239,222,0.18)" }}
-          >
-            <EarnHint label="Daily" amount="+10" sub="per streak day" />
-            <EarnHint label="Game" amount="+3" sub="per play · cap 30/day" />
-            <EarnHint label="Boss" amount="+20" sub="per new Rumble clear" />
-          </div>
-        </div>
-      </section>
-
-      {/* ── Pack ────────────────────────────────────────────────── */}
-      <section
-        className="rounded-3xl p-5 mb-6 relative overflow-hidden"
-        style={{
-          background:
-            "linear-gradient(135deg, var(--cinnabar-deep) 0%, var(--cinnabar) 100%)",
-          color: "white",
-          boxShadow:
-            "0 12px 28px -10px rgba(200,54,45,0.4), inset 0 1px 0 rgba(255,255,255,0.18)",
-        }}
-      >
-        <div
-          className="text-[10px] uppercase tracking-[0.42em] font-extrabold mb-1"
-          style={{ color: "rgba(255,255,255,0.7)" }}
-        >
-          Mò Mò pack
-        </div>
-        <div className="font-hanzi text-2xl font-extrabold mb-1">
-          默默装扮包
-        </div>
-        <p className="text-[12px] mb-4" style={{ color: "rgba(255,255,255,0.78)" }}>
-          One outfit per pack. Dupes refund 10 金.
-        </p>
-        <button
-          type="button"
-          disabled={coins < PACK_PRICE || pulling}
-          onClick={openPack}
-          className="press inline-flex items-center justify-center h-12 px-6 rounded-full text-sm font-extrabold tracking-tight w-full"
-          style={{
-            background: coins < PACK_PRICE ? "rgba(255,255,255,0.18)" : "white",
-            color: coins < PACK_PRICE ? "rgba(255,255,255,0.5)" : "var(--cinnabar-deep)",
-            boxShadow: coins < PACK_PRICE ? "none" : "0 4px 0 rgba(0,0,0,0.25)",
-            cursor: coins < PACK_PRICE ? "not-allowed" : "pointer",
-          }}
-        >
-          {pulling
-            ? "Opening…"
-            : coins < PACK_PRICE
-              ? `Need ${PACK_PRICE - coins} more 金`
-              : `Open · ${PACK_PRICE} 金`}
-        </button>
-      </section>
-
-      {/* ── Streak freeze ───────────────────────────────────────── */}
-      {/* Duolingo-style insurance — pay 50 金 for a freeze card, auto-
-          applied the next time you miss a day. Held in a separate
-          store from outfits because they have different mechanics
-          (consumed on use vs. permanent). Cap of 3 owned at once. */}
+      {/* ─── Streak freeze — directly under the balance hero so the
+            user sees their "save my streak" insurance the moment they
+            land in the Vault, instead of buried at the bottom. User:
+            "can you add the freezing thing just be below the balance
+            box". */}
       <StreakFreezeShop />
 
-      {/* ── Collection ──────────────────────────────────────────── */}
-      <section>
-        <div className="flex items-baseline justify-between mb-3 px-1">
-          <div className="text-[11px] uppercase tracking-[0.32em] font-extrabold text-muted-foreground">
-            Collection
-          </div>
-          <div className="text-[11px] font-bold tabular-nums text-muted-foreground">
-            {inv.owned.length} / {OUTFITS.length}
-          </div>
-        </div>
+      {/* ─── Packs carousel — themed, horizontal scroll ─────────────
+          Apple Game Center renders "Recent Games" / "Friends Playing"
+          as a horizontal-snap carousel with cover art tiles. Mirror
+          that for Packs: each pack is its own coverable tile in a
+          row that scrolls sideways. User wants different THEMES
+          (Garden, Festival, Scholar, Mythic), not different rarities. */}
+      <SectionHeader title="Packs" sub={`Tap a pack · ${PACK_PRICE} 金 each`} />
+      <div
+        className="-mx-5 sm:-mx-6 px-5 sm:px-6 mb-7 flex gap-3 overflow-x-auto"
+        style={{
+          scrollSnapType: "x mandatory",
+          scrollPaddingLeft: 20,
+          scrollbarWidth: "none",
+        }}
+      >
+        {PACKS.map((p) => (
+          <PackCoverTile
+            key={p.id}
+            pack={p}
+            coins={coins}
+            pulling={pulling}
+            onOpen={() => openPack(p.id)}
+          />
+        ))}
+      </div>
+
+      {/* ─── Charms achievement grid ──────────────────────────────
+          Game Center's "Achievements" is a grid of locked + unlocked
+          icons with a progress label. Same shape here. */}
+      <SectionHeader
+        title="Charms"
+        sub={`${inv.owned.length} of ${OUTFITS.length} unlocked`}
+      />
+      <section className="mb-6">
         <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
           {OUTFITS.map((o) => {
             const owned = ownedSet.has(o.id);
@@ -337,6 +272,326 @@ function EarnHint({
         {sub}
       </div>
     </div>
+  );
+}
+
+/* ─── Profile hero — Game Center "player card" ─────────────────────
+ *
+ * Apple Game Center's screen opens with a single hero card: avatar,
+ * name, score chip. Mirror that here. Mò Mò is the avatar, the
+ * wallet balance is the score, and the equipped charm shows as a
+ * small badge on the buddy so the player feels their loadout. */
+function ProfileHero({
+  coins,
+  equippedId,
+}: {
+  coins: number;
+  equippedId: string | null;
+}) {
+  const equipped = equippedId ? outfitById(equippedId) : undefined;
+  return (
+    <section
+      className="relative rounded-3xl mb-7 overflow-hidden"
+      style={{
+        background:
+          "linear-gradient(160deg, var(--foreground) 0%, #1a1f3a 60%, #2a2755 100%)",
+        color: "var(--background)",
+        boxShadow:
+          "0 18px 36px -16px rgba(13,17,36,0.45), inset 0 1px 0 rgba(255,255,255,0.06)",
+      }}
+    >
+      <span
+        aria-hidden
+        className="absolute font-hanzi select-none pointer-events-none"
+        style={{
+          fontFamily: "var(--font-hanzi-script), 'Ma Shan Zheng', serif",
+          fontSize: 220,
+          right: -28,
+          top: -52,
+          color: "rgba(255,223,128,0.08)",
+          lineHeight: 0.85,
+        }}
+      >
+        墨
+      </span>
+      <div className="relative p-5 sm:p-6 flex items-center gap-5">
+        <div className="shrink-0 relative">
+          <span
+            className="grid place-items-center rounded-full"
+            style={{
+              width: 84,
+              height: 84,
+              background: "rgba(255,255,255,0.08)",
+              border: "1.5px solid rgba(255,255,255,0.22)",
+            }}
+          >
+            <InkBuddy
+              size={72}
+              mood="happy"
+              tint={equipped?.tint ?? "var(--cinnabar)"}
+            />
+          </span>
+          {equipped && (
+            <span
+              aria-hidden
+              className="absolute"
+              style={{
+                bottom: -2,
+                right: -4,
+                width: 32,
+                height: 32,
+                borderRadius: 12,
+                background: equipped.tint,
+                display: "grid",
+                placeItems: "center",
+                boxShadow:
+                  "0 4px 10px -2px rgba(0,0,0,0.35), 0 0 0 3px #1a1f3a",
+              }}
+            >
+              <OutfitGlyph id={equipped.id} size={22} />
+            </span>
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div
+            className="text-[10px] uppercase tracking-[0.42em] font-extrabold mb-1"
+            style={{ color: "rgba(245,239,222,0.55)" }}
+          >
+            Wallet
+          </div>
+          <div className="flex items-baseline gap-2 mb-2">
+            <span
+              className="text-[44px] sm:text-[52px] leading-none font-extrabold tabular-nums"
+              style={{ color: "#ffd57a" }}
+            >
+              {coins}
+            </span>
+            <span
+              className="font-hanzi text-lg"
+              style={{ color: "rgba(245,239,222,0.65)", fontWeight: 600 }}
+            >
+              金
+            </span>
+          </div>
+          {equipped && (
+            <div
+              className="text-[11px] font-bold"
+              style={{ color: "rgba(245,239,222,0.7)" }}
+            >
+              ✦ Wearing <span style={{ color: "#fff" }}>{equipped.name}</span>
+            </div>
+          )}
+        </div>
+      </div>
+      <div
+        className="grid grid-cols-3 gap-0 px-5 pb-4 pt-1"
+        style={{ borderTop: "1px dashed rgba(245,239,222,0.18)" }}
+      >
+        <EarnHint label="Daily" amount="+10" sub="streak day" />
+        <EarnHint label="Game" amount="+3" sub="per play" />
+        <EarnHint label="Boss" amount="+20" sub="Rumble win" />
+      </div>
+    </section>
+  );
+}
+
+/* Game Center-style section header. Bold title left, faint sub right.
+ * Used for "Packs" and "Charms" rows. */
+function SectionHeader({ title, sub }: { title: string; sub?: string }) {
+  return (
+    <div className="flex items-baseline justify-between mb-3 px-1">
+      <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+        {title}
+      </h2>
+      {sub && (
+        <div className="text-[11px] font-bold text-muted-foreground tabular-nums">
+          {sub}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Pack cover tile (themed) ──────────────────────────────────────
+ *
+ * One pack = one tile. Each themed pack defines its own gradient
+ * cover + watermark hanzi (e.g. 园 / 节 / 文 / 神). Tile is the
+ * size of a Game Center game-card tile — vertical aspect, 160px
+ * wide, scroll-snaps in a horizontal carousel.
+ *
+ * Cover art: currently the visual identity is CSS gradient + giant
+ * hanzi watermark + cinnabar ribbon. User asked for AI-generated
+ * cover photos in a future pass — when they exist, swap the CSS
+ * face for an <img> filling the top 60% of the tile and the rest
+ * (title, price, button) stays the same. */
+function PackCoverTile({
+  pack,
+  coins,
+  pulling,
+  onOpen,
+}: {
+  pack: Pack;
+  coins: number;
+  pulling: boolean;
+  onOpen: () => void;
+}) {
+  const broke = coins < PACK_PRICE;
+  // Real booster-pack tile — vertical, sandwich layout: top banner
+  // (pack name) + cover art middle + bottom banner (price + Open),
+  // plus vertical glossy plastic-wrap stripes overlaid so it reads
+  // as a SEALED pack you'd buy in a shop, not a flat card.
+  // User: "it doesn't look like a pack".
+  return (
+    <button
+      type="button"
+      disabled={broke || pulling}
+      onClick={onOpen}
+      className="press relative text-left shrink-0 rounded-2xl"
+      style={{
+        width: 168,
+        height: 270,
+        background: pack.accent,
+        border: "2.5px solid var(--foreground)",
+        cursor: broke ? "not-allowed" : "pointer",
+        scrollSnapAlign: "start",
+        opacity: broke ? 0.65 : 1,
+        boxShadow:
+          "0 5px 0 var(--foreground), 0 16px 30px -12px rgba(13,17,36,0.35)",
+        padding: 0,
+        overflow: "hidden",
+      }}
+      aria-label={
+        broke
+          ? `${pack.name} pack — need ${PACK_PRICE - coins} more coins`
+          : `Open ${pack.name} pack for ${PACK_PRICE} coins`
+      }
+    >
+      {/* TOP BANNER — pack name on accent color, like the foil top
+          of a TCG booster ("MÒ MÒ PACK · GARDEN") */}
+      <div
+        className="relative flex items-center justify-center"
+        style={{
+          height: 32,
+          background: pack.accent,
+          borderBottom: "1.5px solid rgba(0,0,0,0.18)",
+        }}
+      >
+        <span
+          className="text-[10px] uppercase tracking-[0.32em] font-extrabold"
+          style={{ color: "rgba(255,255,255,0.95)" }}
+        >
+          {pack.name}
+        </span>
+      </div>
+
+      {/* COVER ART MIDDLE — the BIG image panel. Sits between the two
+          banners so it reads as the front of a sealed pack. */}
+      <div
+        className="relative w-full overflow-hidden"
+        style={{
+          height: 168,
+          background: `linear-gradient(140deg, ${pack.cover.from} 0%, ${pack.cover.to} 100%)`,
+          borderBottom: "1.5px solid rgba(0,0,0,0.18)",
+        }}
+      >
+        {pack.coverImage && (
+          <img
+            src={pack.coverImage}
+            alt=""
+            draggable={false}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: "center",
+              userSelect: "none",
+              pointerEvents: "none",
+            }}
+          />
+        )}
+        {!pack.coverImage && (
+          <span
+            className="absolute font-hanzi select-none pointer-events-none"
+            style={{
+              fontFamily:
+                "var(--font-hanzi-script), 'Ma Shan Zheng', serif",
+              fontSize: 160,
+              top: "4%",
+              left: "-6%",
+              color: "rgba(255,255,255,0.25)",
+              lineHeight: 0.85,
+              letterSpacing: "-0.06em",
+              fontWeight: 700,
+            }}
+            aria-hidden
+          >
+            {pack.hanzi}
+          </span>
+        )}
+        {/* GLOSSY PLASTIC-WRAP STRIPES — two thin vertical white
+            highlights overlay the cover, simulating light bouncing
+            off shrink-wrap. This is the trick that screams "sealed
+            pack" instead of "flat card". */}
+        <span
+          aria-hidden
+          className="absolute top-0 bottom-0 pointer-events-none"
+          style={{
+            left: "18%",
+            width: 8,
+            background:
+              "linear-gradient(180deg, rgba(255,255,255,0.0) 0%, rgba(255,255,255,0.45) 30%, rgba(255,255,255,0.0) 100%)",
+            filter: "blur(2px)",
+            mixBlendMode: "screen",
+          }}
+        />
+        <span
+          aria-hidden
+          className="absolute top-0 bottom-0 pointer-events-none"
+          style={{
+            left: "70%",
+            width: 4,
+            background:
+              "linear-gradient(180deg, rgba(255,255,255,0.0) 0%, rgba(255,255,255,0.3) 50%, rgba(255,255,255,0.0) 100%)",
+            filter: "blur(2px)",
+            mixBlendMode: "screen",
+          }}
+        />
+      </div>
+
+      {/* BOTTOM BANNER — hanzi name + Open + price chip */}
+      <div
+        className="relative px-2.5 flex items-center justify-between gap-1"
+        style={{
+          background: pack.accent,
+          color: "white",
+          height: 60,
+        }}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="font-hanzi text-[13px] font-extrabold leading-tight truncate">
+            {pack.nameZh}
+          </div>
+          <div
+            className="text-[10px] font-bold tabular-nums mt-0.5"
+            style={{ color: "#ffd57a" }}
+          >
+            {PACK_PRICE} 金
+          </div>
+        </div>
+        <span
+          className="shrink-0 inline-flex items-center justify-center h-8 px-3 rounded-full text-[11px] font-extrabold tracking-tight"
+          style={{
+            background: broke ? "rgba(255,255,255,0.18)" : "white",
+            color: broke ? "rgba(255,255,255,0.6)" : pack.accent,
+            boxShadow: broke ? "none" : "0 2px 0 rgba(0,0,0,0.22)",
+          }}
+        >
+          {pulling ? "…" : broke ? "Locked" : "Open"}
+        </span>
+      </div>
+    </button>
   );
 }
 

@@ -159,6 +159,19 @@ function applyPendingFreezes(loggedDays: Set<string>): Set<string> {
       count: f.count - applied.length,
       protected: [...f.protected, ...applied].slice(-60),
     });
+    // User: "#7 Streak 冻结卡用了就弹通知" — until now, freezes were
+    // consumed silently. The user buys them from the Vault, then a
+    // day later they DO save the streak but the user has no idea it
+    // happened. Fire an event so a global listener can pop a toast.
+    if (typeof window !== "undefined") {
+      try {
+        window.dispatchEvent(
+          new CustomEvent("ink:streak-freeze-used", {
+            detail: { count: applied.length, remaining: f.count - applied.length },
+          }),
+        );
+      } catch {}
+    }
   }
   return protectedSet;
 }
@@ -167,25 +180,58 @@ function applyPendingFreezes(loggedDays: Set<string>): Set<string> {
  *  union of their day-sets, then write the merged days back. Lets the
  *  cloud-sync bundle carry "I studied on these dates" across devices
  *  so signing in on a new phone preserves the user's run. */
-export function getStreakRecord(): { days: string[] } {
-  return read();
+/** Streak record now ALSO carries the freeze inventory. Before this,
+ *  freezes were device-local only — buy 2 freezes on phone A, sign in
+ *  on phone B, and they were gone (and worse, a later push from B
+ *  could clobber A's record). Carrying `freezes` in the same record
+ *  keeps the purchase + the protected dates in the cloud bundle. */
+export type StreakSyncRecord = {
+  days: string[];
+  freezes?: { count: number; protected: string[] };
+};
+
+export function getStreakRecord(): StreakSyncRecord {
+  return { ...read(), freezes: readFreezes() };
 }
 
-export function setStreakRecord(record: { days: string[] }): void {
+export function setStreakRecord(record: StreakSyncRecord): void {
   // De-dupe + sort just in case a remote sneaks in stale entries.
   const set = new Set(record.days);
   const merged = Array.from(set).sort();
   write({ days: merged.slice(-400) });
+  if (record.freezes) {
+    writeFreezes({
+      count: Math.max(0, Math.min(3, Math.floor(record.freezes.count ?? 0))),
+      protected: Array.isArray(record.freezes.protected)
+        ? record.freezes.protected.slice(-60)
+        : [],
+    });
+  }
 }
 
 export function mergeStreakRecords(
-  a: { days: string[] } | undefined,
-  b: { days: string[] } | undefined,
-): { days: string[] } {
+  a: StreakSyncRecord | undefined,
+  b: StreakSyncRecord | undefined,
+): StreakSyncRecord {
   const set = new Set<string>();
   for (const d of a?.days ?? []) set.add(d);
   for (const d of b?.days ?? []) set.add(d);
-  return { days: Array.from(set).sort().slice(-400) };
+  // Freezes: count takes the MAX (same "never decrease across
+  // devices" rule as the wallet), protected dates take the union —
+  // a day patched on either device stays patched.
+  const protectedSet = new Set<string>();
+  for (const d of a?.freezes?.protected ?? []) protectedSet.add(d);
+  for (const d of b?.freezes?.protected ?? []) protectedSet.add(d);
+  return {
+    days: Array.from(set).sort().slice(-400),
+    freezes: {
+      count: Math.min(
+        3,
+        Math.max(a?.freezes?.count ?? 0, b?.freezes?.count ?? 0),
+      ),
+      protected: Array.from(protectedSet).sort().slice(-60),
+    },
+  };
 }
 
 /** Streak state — separates the chain LENGTH from whether today is

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { rateLimit, tooManyResponse } from "@/lib/rate-limit";
 import OpenAI from "openai";
 import crypto from "node:crypto";
 import { getSupabaseAdmin } from "@/lib/supabase";
@@ -19,6 +20,11 @@ function cacheKey(text: string, voice: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  // 40/min — a lesson can legitimately speak many words back-to-back
+  // (autoplay + replays), so this is the loosest fuse. Cache hits are
+  // cheap; the cap mostly guards the OpenAI-generate path.
+  if (!rateLimit(req, "tts", 40)) return tooManyResponse();
+
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
@@ -63,7 +69,10 @@ export async function POST(req: NextRequest) {
   // 2. Generate
   let buf: Buffer;
   try {
-    const openai = new OpenAI({ apiKey });
+    // 15s timeout — TTS for a sentence is normally 1-2s. Past 15s the
+    // user's audio moment is gone; error out so lib/speak.ts falls back
+    // to the on-device voice instead of hanging.
+    const openai = new OpenAI({ apiKey, timeout: 15_000, maxRetries: 1 });
     const speech = await openai.audio.speech.create({
       model: MODEL,
       voice: voice as "alloy",

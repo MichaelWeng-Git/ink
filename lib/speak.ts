@@ -11,6 +11,25 @@ const MUTE_EVT = "ink:tts-muted";
 
 // in-memory URL cache for the session
 const urlCache = new Map<string, string>();
+
+// Cap the TTS cache — every blob: entry is real memory that lives
+// until revoked, and a long study session can speak hundreds of
+// distinct phrases. Evict oldest-inserted once we pass the cap, and
+// revoke blob URLs on the way out (CDN https: URLs don't need it).
+const URL_CACHE_MAX = 40;
+function cacheUrl(text: string, url: string): void {
+  if (urlCache.size >= URL_CACHE_MAX) {
+    const oldest = urlCache.keys().next().value;
+    if (oldest !== undefined) {
+      const old = urlCache.get(oldest);
+      urlCache.delete(oldest);
+      if (old?.startsWith("blob:")) {
+        try { URL.revokeObjectURL(old); } catch {}
+      }
+    }
+  }
+  urlCache.set(text, url);
+}
 let pendingAudio: HTMLAudioElement | null = null;
 
 export function isHqEnabled(): boolean {
@@ -99,13 +118,13 @@ async function hqSpeak(text: string): Promise<boolean> {
     if (ct.includes("application/json")) {
       const data = await res.json();
       if (typeof data.url !== "string") return false;
-      urlCache.set(text, data.url);
+      cacheUrl(text, data.url);
       playUrl(data.url);
       return true;
     } else if (ct.includes("audio/")) {
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      urlCache.set(text, url);
+      cacheUrl(text, url);
       playUrl(url);
       return true;
     }
@@ -179,13 +198,13 @@ async function hqGetUrl(text: string): Promise<string | null> {
     if (ct.includes("application/json")) {
       const data = await res.json();
       if (typeof data.url !== "string") return null;
-      urlCache.set(text, data.url);
+      cacheUrl(text, data.url);
       return data.url;
     }
     if (ct.includes("audio/")) {
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
-      urlCache.set(text, url);
+      cacheUrl(text, url);
       return url;
     }
     return null;
@@ -202,9 +221,23 @@ function playAndWait(url: string, onStart?: () => void): Promise<void> {
     // Fire onStart the moment audio actually begins (after buffering).
     // Caller uses this to sync subtitle reveal with voice output.
     audio.onplay = () => onStart?.();
-    audio.onended = () => resolve();
-    audio.onerror = () => resolve();
-    audio.play().catch(() => resolve());
+    // Settle exactly once, then detach handlers AND stop the element.
+    // Without this, an onerror during a network blip resolves the
+    // promise, the caller moves on — then the connection recovers and
+    // the orphaned element starts PLAYING anyway, bleeding audio from
+    // the previous screen into the next one.
+    let settled = false;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      audio.onended = null;
+      audio.onerror = null;
+      try { audio.pause(); } catch {}
+      resolve();
+    };
+    audio.onended = settle;
+    audio.onerror = settle;
+    audio.play().catch(settle);
     pendingAudio = audio;
   });
 }

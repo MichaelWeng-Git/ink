@@ -32,17 +32,16 @@ type GameDef = {
   desc: string;
   cover: React.ReactNode;
   bg: string;
+  /** Half-baked features stay visible but get a "Coming Soon"
+   *  badge + disabled tap (just toasts a hint). User: "我游戏怎么
+   *  少了这么多啊？" — hiding them entirely made the page feel
+   *  empty. This way users see what's coming without hitting broken
+   *  experiences. */
+  comingSoon?: boolean;
 };
 
 const GAMES: GameDef[] = [
-  {
-    id: "duel",
-    href: "/duel",
-    title: "Ranked Duel",
-    desc: "段位赛 · climb 青铜 → 墨",
-    cover: <RankedDuelCover />,
-    bg: "radial-gradient(120% 90% at 30% 20%, color-mix(in oklab, white 18%, var(--cinnabar)) 0%, var(--cinnabar) 55%, var(--cinnabar-deep) 100%)",
-  },
+  // ─── LIVE — all polished, ship-quality. ───────────────────────
   {
     id: "ink-rumble",
     href: "/ink-rumble",
@@ -75,15 +74,24 @@ const GAMES: GameDef[] = [
     cover: <IdiomFillCover />,
     bg: "radial-gradient(120% 90% at 70% 75%, color-mix(in oklab, white 18%, var(--rose)) 0%, var(--rose) 55%, var(--rose-deep) 100%)",
   },
+  // ─── COMING SOON — tiles visible, marked, tap-blocked. ────────
   {
-    // Shop / 打工 — old "/work" feature surfaced as a real game tile
-    // per user "for the shop game make that in the game page".
+    id: "duel",
+    href: "/duel",
+    title: "Ranked Duel",
+    desc: "段位赛 · climb 青铜 → 墨",
+    cover: <RankedDuelCover />,
+    bg: "radial-gradient(120% 90% at 30% 20%, color-mix(in oklab, white 18%, var(--cinnabar)) 0%, var(--cinnabar) 55%, var(--cinnabar-deep) 100%)",
+    comingSoon: true,
+  },
+  {
     id: "shop",
     href: "/work",
     title: "Shop · 打工",
     desc: "老王的小店 · scenario role-play",
     cover: <ShopCover />,
     bg: "radial-gradient(120% 90% at 30% 75%, color-mix(in oklab, white 18%, var(--jade)) 0%, var(--jade) 55%, var(--jade-deep) 100%)",
+    comingSoon: true,
   },
   {
     id: "brain-teaser",
@@ -92,6 +100,7 @@ const GAMES: GameDef[] = [
     desc: "脑筋急转弯 · the answer is rarely obvious",
     cover: <BrainTeaserCover />,
     bg: "radial-gradient(120% 90% at 70% 30%, color-mix(in oklab, white 18%, var(--plum)) 0%, var(--plum) 55%, var(--plum-deep) 100%)",
+    comingSoon: true,
   },
   {
     id: "chinese-memes",
@@ -100,6 +109,7 @@ const GAMES: GameDef[] = [
     desc: "中文梗 · YYDS, 内卷, 真香…",
     cover: <ChineseMemesCover />,
     bg: "radial-gradient(120% 90% at 30% 30%, color-mix(in oklab, white 18%, var(--cinnabar)) 0%, var(--cinnabar) 55%, var(--cinnabar-deep) 100%)",
+    comingSoon: true,
   },
 ];
 
@@ -316,8 +326,10 @@ export default function GameList() {
           <button
             key={g.id}
             type="button"
+            disabled={!!g.comingSoon}
             onClick={() => {
               hapticTap();
+              if (g.comingSoon) return;
               setPicked(g);
             }}
             className="press relative rounded-2xl overflow-hidden text-left"
@@ -327,14 +339,30 @@ export default function GameList() {
               border: "none",
               boxShadow:
                 "inset 0 1px 0 rgba(255,255,255,0.18), 0 6px 14px -6px rgba(15, 18, 28, 0.4), 0 2px 4px -2px rgba(15, 18, 28, 0.12)",
+              cursor: g.comingSoon ? "not-allowed" : "pointer",
             }}
           >
             <div className="absolute inset-0">{g.cover}</div>
 
+            {/* Greyscale wash on Coming-Soon tiles — desaturates the
+                cover so the badge stands out as the message. */}
+            {g.comingSoon && (
+              <div
+                aria-hidden
+                className="absolute inset-0 pointer-events-none"
+                style={{
+                  background: "rgba(15,18,28,0.45)",
+                  backdropFilter: "saturate(0.5)",
+                  WebkitBackdropFilter: "saturate(0.5)",
+                }}
+              />
+            )}
+
             {/* "Your stat" chip — top-right corner, only if there's a
                 stat to show. Glass pill on the cover image so it reads
-                against any bg. */}
-            {stat && stat.has && (
+                against any bg. Skipped on Coming Soon tiles since the
+                "Soon" badge takes that slot. */}
+            {!g.comingSoon && stat && stat.has && (
               <div
                 className="absolute top-2 right-2 inline-flex items-center h-6 px-2 rounded-full text-[10px] font-extrabold tabular-nums tracking-tight text-white"
                 style={{
@@ -345,6 +373,22 @@ export default function GameList() {
                 }}
               >
                 {stat.label}
+              </div>
+            )}
+
+            {/* Coming Soon badge — top-right pill, cinnabar foil so
+                users see it's intentional, not broken. */}
+            {g.comingSoon && (
+              <div
+                className="absolute top-2 right-2 inline-flex items-center h-6 px-2.5 rounded-full text-[10px] font-extrabold tracking-[0.18em] uppercase"
+                style={{
+                  background: "var(--cinnabar)",
+                  color: "#fff",
+                  boxShadow:
+                    "0 2px 0 var(--cinnabar-deep), 0 4px 8px -2px rgba(0,0,0,0.25)",
+                }}
+              >
+                Soon
               </div>
             )}
 

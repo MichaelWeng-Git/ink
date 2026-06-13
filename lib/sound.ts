@@ -30,7 +30,18 @@ function audio(): AudioContext | null {
 
 export function isMuted(): boolean {
   if (typeof localStorage === "undefined") return false;
-  return localStorage.getItem(MUTE_KEY) === "1";
+  // Two sources of truth — historical legacy and Settings UI:
+  //  - `ink.sound.muted` is the original direct-mute key (setMuted()).
+  //  - `ink.pref.sounds` is the unified prefs key the Settings page
+  //    Sound-effects toggle writes through (lib/settings.ts). The two
+  //    never spoke to each other — flipping the Settings switch did
+  //    nothing because we only read the legacy key here. Honour BOTH:
+  //    if either says "off", we're muted.
+  try {
+    if (localStorage.getItem(MUTE_KEY) === "1") return true;
+    if (localStorage.getItem("ink.pref.sounds") === "0") return true;
+  } catch {}
+  return false;
 }
 
 export function setMuted(m: boolean): void {

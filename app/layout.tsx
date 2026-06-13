@@ -16,6 +16,8 @@ import CommandPalette from "@/components/CommandPalette";
 import MomoFloatingButton from "@/components/MomoFloatingButton";
 import CelebrationOverlay from "@/components/CelebrationOverlay";
 import CoinEarnToast from "@/components/CoinEarnToast";
+import StreakFreezeToast from "@/components/StreakFreezeToast";
+import StreakHeartbeatMount from "@/components/StreakHeartbeatMount";
 import MobilePromptGuards from "@/components/MobilePromptGuards";
 import LeaveGuardOverlay from "@/components/LeaveGuardOverlay";
 import TopRightControls from "@/components/TopRightControls";
@@ -171,6 +173,15 @@ export default function RootLayout({
         {/* Global "+N 金" toast — fires on any wallet.creditCoins()
             call. Coalesces rapid bursts. Headless until coins arrive. */}
         <CoinEarnToast />
+        {/* Pops when a streak freeze card actually saves the streak.
+            User audit #7: "Streak 冻结卡用了就弹通知". */}
+        <StreakFreezeToast />
+        {/* Foreground streak nudge — fires a Notification API ping
+            after 7pm if the user has a live streak and hasn't
+            practiced yet. iOS PWAs honour Notifications only after
+            install, so this is wrapped in feature detection.
+            User audit #10: "Streak 通知（Web Push）". */}
+        <StreakHeartbeatMount />
         {/* Landscape curtain + iPhone Safari "add to home" hint.
             Both headless until conditions trigger. */}
         <MobilePromptGuards />

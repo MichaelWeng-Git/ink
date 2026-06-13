@@ -151,7 +151,9 @@ export default function LessonPath() {
   const GAP = 30;    // px between node bottom and next node top
 
   return (
-    <div className="pb-4">
+    // id="path" — the TodayHero "Today's lesson" tile links to
+    // /today#path; without this anchor the tap silently no-scrolled.
+    <div className="pb-4" id="path">
       <SectionHeader course={course} done={done} />
 
       {/* pt-8 gives the first node's floating START bubble room so it
@@ -293,20 +295,26 @@ function LessonNode({
         style={getNodeStyle(status, tint)}
       >
         {status === "done" ? (
-          // Checkmark for completed
-          <svg
-            width="28"
-            height="28"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          // 成 (chéng, "achieved/mastered") — a brand-aligned mark
+          // instead of the generic green check. The previous Duolingo-
+          // jade check clashed with Ink's honey/cinnabar palette and
+          // read as "system UI", not "you mastered this". A confident
+          // hanzi in cinnabar-deep on a honey background looks like a
+          // calligrapher's seal — exactly the metaphor the app wants.
+          // User: "那个打勾的样式现在非常丑".
+          <span
+            className="font-hanzi"
+            style={{
+              fontSize: 32,
+              fontWeight: 800,
+              color: "var(--cinnabar-deep)",
+              lineHeight: 1,
+              letterSpacing: "-0.03em",
+            }}
             aria-hidden
           >
-            <polyline points="4 12 10 18 20 6" />
-          </svg>
+            成
+          </span>
         ) : status === "locked" ? (
           // Padlock
           <svg
@@ -373,14 +381,16 @@ function LessonNode({
 function getNodeStyle(status: NodeStatus, tint: LevelTint): React.CSSProperties {
   switch (status) {
     case "done":
-      // Done lessons keep universal jade across all levels — they're
-      // "completed" and the green checkmark reads as that regardless of
-      // which section the user is in.
+      // Honey-cream face + cinnabar 成 stamp — looks like a brushed
+      // ink seal, matches the rest of the brand. The previous solid
+      // jade made every "done" node scream like a Duolingo checkbox
+      // and broke the warm cream + cinnabar palette the rest of the
+      // app uses. Hard ledge in cinnabar-deep for the press feel.
       return {
-        background: "var(--jade)",
-        color: "white",
-        boxShadow: "0 7px 15px -5px var(--jade-deep)",
-        border: "3px solid var(--jade-deep)",
+        background: "var(--cinnabar-soft)",
+        color: "var(--cinnabar-deep)",
+        boxShadow: "0 6px 0 var(--cinnabar-deep)",
+        border: "2.5px solid var(--cinnabar-deep)",
       };
     case "current":
       // Current lesson takes the LEVEL color — HSK 1 cinnabar, HSK 2
