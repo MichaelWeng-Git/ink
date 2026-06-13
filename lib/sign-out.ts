@@ -29,6 +29,21 @@ const INK_KEY_PREFIX = "ink.";
 // Supabase stores auth tokens under sb-*. We clear those too so a
 // stale token can't accidentally rehydrate the session.
 const SUPABASE_KEY_PREFIX = "sb-";
+// Legacy keys from before the "ink." rename — progress, theme,
+// reminders, etc. still use the "mandarin." prefix. The big one is
+// `mandarin.progress.v1`, which isOnboarded() treats as "this person
+// has used the app", so leaving it behind makes the NEXT user on a
+// shared device skip the level picker and land on /today with the
+// previous user's HSK progress still readable. Sweep these too.
+const LEGACY_KEY_PREFIX = "mandarin.";
+
+function isOwnedKey(key: string): boolean {
+  return (
+    key.startsWith(INK_KEY_PREFIX) ||
+    key.startsWith(SUPABASE_KEY_PREFIX) ||
+    key.startsWith(LEGACY_KEY_PREFIX)
+  );
+}
 
 function clearLocalData() {
   if (typeof window === "undefined") return;
@@ -37,7 +52,7 @@ function clearLocalData() {
     for (let i = 0; i < window.localStorage.length; i++) {
       const key = window.localStorage.key(i);
       if (!key) continue;
-      if (key.startsWith(INK_KEY_PREFIX) || key.startsWith(SUPABASE_KEY_PREFIX)) {
+      if (isOwnedKey(key)) {
         keysToRemove.push(key);
       }
     }
@@ -51,7 +66,7 @@ function clearLocalData() {
     for (let i = 0; i < window.sessionStorage.length; i++) {
       const key = window.sessionStorage.key(i);
       if (!key) continue;
-      if (key.startsWith(INK_KEY_PREFIX) || key.startsWith(SUPABASE_KEY_PREFIX)) {
+      if (isOwnedKey(key)) {
         keysToRemove.push(key);
       }
     }

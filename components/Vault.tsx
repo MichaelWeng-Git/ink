@@ -61,6 +61,15 @@ export default function Vault() {
     // Short delay so the press feels weighted, then reveal.
     window.setTimeout(() => {
       const outfit = pullOutfit(packId);
+      // Insurance against future pack-data drift: if a pack's
+      // outfitIds ever reference ids missing from OUTFITS, pullOutfit
+      // could come back empty. Refund the spend and bail rather than
+      // crashing on outfit.id (white screen).
+      if (!outfit) {
+        void import("@/lib/wallet").then((m) => m.creditCoins(PACK_PRICE));
+        setPulling(false);
+        return;
+      }
       const isNew = addOwned(outfit.id);
       if (!isNew) {
         // Dupe — small refund so the pack never feels like a total loss.
