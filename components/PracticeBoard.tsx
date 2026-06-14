@@ -132,9 +132,10 @@ export default function PracticeBoard() {
         </div>
       </section>
 
-      {/* Three function buttons */}
+      {/* Function buttons */}
       <div className="grid grid-cols-2 gap-3.5">
         <FuncButton href={vocabHref}        hanzi="词" zh="词汇"   en="Vocabulary"   sub={`HSK ${level} · ${known} known`} tint="var(--jade)"     deep="var(--jade-deep)" />
+        <FuncButton href="/practice/write"   hanzi="写" zh="写字"   en="Writing"      sub="trace by unit"               tint="var(--apricot, #f3b14a)" deep="var(--apricot-deep, #b87a14)" />
         <FuncButton href="/mistakes"         hanzi="错" zh="错题本" en="Mistake bank" sub={mCount > 0 ? `${mCount} to fix` : "all clear"} tint="var(--cinnabar)" deep="var(--cinnabar-deep)" />
         <FuncButton href="/practice/review"  hanzi="忆" zh="复习"   en="Review"       sub="SRS due cards"               tint="var(--sky)"      deep="var(--sky-deep)" />
         <FuncButton href="/practice/pinyin"  hanzi="音" zh="声调"   en="Tone drill"   sub="listen & pick"               tint="var(--plum)"     deep="var(--plum-deep)" />

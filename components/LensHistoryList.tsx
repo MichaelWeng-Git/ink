@@ -83,6 +83,8 @@ export default function LensHistoryList() {
                     src={e.thumb}
                     alt=""
                     className="w-full h-full object-cover"
+                    loading="lazy"
+                    decoding="async"
                   />
                 ) : (
                   <Camera

@@ -52,6 +52,23 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
         purpose: "any",
       },
+      // 512×512 maskable — Android 12+ adaptive icon. Without a
+      // maskable entry the launcher pads the square icon inside its
+      // circle/squircle mask and it looks tiny and floating.
+      {
+        src: "/icon-maskable",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "maskable",
+      },
+      // Also expose it as a plain 512 `any` so installers that want a
+      // large source (Chrome desktop, Play-style install sheet) have one.
+      {
+        src: "/icon-maskable",
+        sizes: "512x512",
+        type: "image/png",
+        purpose: "any",
+      },
     ],
     categories: ["education", "books", "lifestyle"],
   };

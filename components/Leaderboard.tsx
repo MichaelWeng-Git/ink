@@ -146,6 +146,8 @@ export default function Leaderboard() {
                     src={s.image_url}
                     alt={s.hanzi}
                     className="w-full h-full object-cover"
+                    loading="lazy"
+                    decoding="async"
                   />
                   <div className="absolute top-2 left-2">
                     <Badge variant="default" className="font-mono">
