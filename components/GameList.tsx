@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import Sheet from "@/components/ui/Sheet";
 import { statForGame } from "@/lib/game-stats";
 import {
   RankedDuelCover,
@@ -428,78 +428,41 @@ function ConfirmModal({
   onPlay: () => void;
   onCancel: () => void;
 }) {
-  if (typeof document === "undefined") return null;
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Start ${game.title}`}
-      onClick={onCancel}
-      style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        width: "100vw",
-        height: "100lvh",
-        minHeight: "100dvh",
-        zIndex: 9999,
-        display: "grid",
-        placeItems: "center",
-        padding: 20,
-        background: "rgba(15,18,28,0.72)",
-        animation: "fade-in 180ms ease-out",
-      }}
-    >
+  // iOS-style bottom sheet (drag-to-dismiss, backdrop tap) instead of a
+  // centered floating dialog — the latter reads as "web". This fires on
+  // every game launch, so it's the most-seen confirm in the app.
+  return (
+    <Sheet open onClose={onCancel} ariaLabel={`Start ${game.title}`}>
+      {/* Preview cover — rounded, sits at the top of the sheet body. */}
       <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl bg-surface overflow-hidden pop"
-        style={{
-          boxShadow: "0 24px 60px -20px rgba(15,18,28,0.55)",
-          border: "1px solid var(--border)",
-        }}
+        className="relative w-full rounded-2xl overflow-hidden mb-5"
+        style={{ aspectRatio: "16 / 9", background: game.bg }}
       >
-        {/* Preview cover */}
-        <div
-          className="relative w-full"
+        <div className="absolute inset-0">{game.cover}</div>
+      </div>
+      <h3 className="text-2xl font-extrabold tracking-tight text-center mb-5">
+        {game.title}
+      </h3>
+      <div className="space-y-2.5">
+        <button
+          type="button"
+          onClick={onPlay}
+          className="press w-full h-13 py-3.5 rounded-full text-white text-[15px] font-extrabold tracking-tight"
           style={{
-            aspectRatio: "16 / 9",
-            background: game.bg,
-            borderBottom: "1px solid var(--border)",
+            background: "var(--jade)",
+            boxShadow: "0 5px 0 var(--jade-deep)",
           }}
         >
-          <div className="absolute inset-0">{game.cover}</div>
-        </div>
-
-        {/* Title + desc + actions */}
-        <div className="p-6 text-center">
-          <h3 className="text-2xl font-extrabold tracking-tight mb-6">
-            {game.title}
-          </h3>
-          <div className="space-y-2">
-            <button
-              type="button"
-              onClick={onPlay}
-              className="press w-full h-12 rounded-full text-white text-sm font-extrabold tracking-tight"
-              style={{
-                background: "var(--jade)",
-                boxShadow: "0 5px 0 var(--jade-deep)",
-              }}
-            >
-              Play →
-            </button>
-            <button
-              type="button"
-              onClick={onCancel}
-              className="w-full h-11 rounded-full text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
+          Play →
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="w-full h-11 rounded-full text-sm font-bold text-muted-foreground hover:text-foreground transition-colors"
+        >
+          Cancel
+        </button>
       </div>
-    </div>,
-    document.body,
+    </Sheet>
   );
 }

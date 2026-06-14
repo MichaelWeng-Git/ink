@@ -13,6 +13,7 @@ import { readWork } from "@/lib/work-state";
 import ThemeSwitcher from "@/components/ThemeSwitcher";
 import HanziFontSwitcher from "@/components/HanziFontSwitcher";
 import ToggleRow from "@/components/ui/ToggleRow";
+import Sheet from "@/components/ui/Sheet";
 import { isTtsMuted, setTtsMuted } from "@/lib/speak";
 import {
   getPermission as getNotifPermission,
@@ -495,51 +496,40 @@ function ResetProgressDialog({
   onConfirm: () => void;
 }) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-[60] grid place-items-center px-5 fade-in"
-      style={{ background: "rgba(20,20,30,0.55)" }}
-      onClick={onCancel}
-    >
+    <Sheet open onClose={onCancel} ariaLabel="Reset your progress">
       <div
-        className="card-float-lg w-full max-w-md rounded-3xl bg-surface p-6 sm:p-7"
-        onClick={(e) => e.stopPropagation()}
+        aria-hidden
+        className="mx-auto mb-3 grid place-items-center w-12 h-12 rounded-full bg-cinnabar-soft text-cinnabar-deep font-hanzi text-2xl"
+        style={{ fontWeight: 700 }}
       >
-        <div
-          aria-hidden
-          className="mx-auto mb-3 grid place-items-center w-12 h-12 rounded-full bg-cinnabar-soft text-cinnabar-deep font-hanzi text-2xl"
-          style={{ fontWeight: 700 }}
-        >
-          重
-        </div>
-        <h2 className="text-xl font-extrabold tracking-tight text-center mb-1.5">
-          Reset your progress?
-        </h2>
-        <p className="text-sm text-muted-foreground leading-relaxed text-center mb-5">
-          This clears every lesson, streak day, mistake, and wallet coin on
-          this device. Your account, sign-in, and onboarding answers stay.
-          If you&apos;re signed in, the cloud copy will restore on your next
-          practice — use Delete account if you want it gone everywhere.
-        </p>
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="h-11 rounded-full bg-foreground text-background text-sm font-extrabold tracking-tight hover:brightness-110 transition"
-          >
-            Keep
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            className="h-11 rounded-full bg-cinnabar text-white text-sm font-extrabold tracking-tight hover:brightness-110 transition"
-          >
-            Reset
-          </button>
-        </div>
+        重
       </div>
-    </div>
+      <h2 className="text-xl font-extrabold tracking-tight text-center mb-1.5">
+        Reset your progress?
+      </h2>
+      <p className="text-sm text-muted-foreground leading-relaxed text-center mb-5">
+        This clears every lesson, streak day, mistake, and wallet coin on
+        this device. Your account, sign-in, and onboarding answers stay.
+        If you&apos;re signed in, the cloud copy will restore on your next
+        practice — use Delete account if you want it gone everywhere.
+      </p>
+      <div className="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="press h-12 rounded-full bg-foreground text-background text-sm font-extrabold tracking-tight transition"
+        >
+          Keep
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          className="press h-12 rounded-full bg-cinnabar text-white text-sm font-extrabold tracking-tight transition"
+        >
+          Reset
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -558,72 +548,61 @@ function DeleteAccountDialog({
   const matches = typed.trim().toLowerCase() === "delete";
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-[60] grid place-items-center px-5 fade-in"
-      style={{ background: "rgba(20,20,30,0.55)" }}
-      onClick={onCancel}
-    >
+    <Sheet open onClose={busy ? () => {} : onCancel} ariaLabel="Delete your account">
       <div
-        className="card-float-lg w-full max-w-md rounded-3xl bg-surface p-6 sm:p-7"
-        onClick={(e) => e.stopPropagation()}
+        aria-hidden
+        className="mx-auto mb-3 grid place-items-center w-12 h-12 rounded-full bg-cinnabar-soft text-cinnabar-deep font-hanzi text-2xl"
+        style={{ fontWeight: 700 }}
       >
-        <div
-          aria-hidden
-          className="mx-auto mb-3 grid place-items-center w-12 h-12 rounded-full bg-cinnabar-soft text-cinnabar-deep font-hanzi text-2xl"
-          style={{ fontWeight: 700 }}
-        >
-          删
-        </div>
-        <h2 className="text-xl font-extrabold tracking-tight text-center mb-1.5">
-          删除你的账户？
-        </h2>
-        <p className="text-sm text-muted-foreground leading-relaxed text-center mb-4">
-          This is permanent. We&apos;ll erase your cloud progress, segment,
-          mistake bank, and onboarding answers. Local data on this device
-          will also be cleared.
-        </p>
-        {email && (
-          <div className="text-xs text-muted-foreground text-center mb-4 break-all">
-            <span className="opacity-75">Account: </span>
-            <span className="font-semibold text-foreground">{email}</span>
-          </div>
-        )}
-
-        <label className="block mb-4">
-          <div className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground font-bold mb-2">
-            Type DELETE to confirm
-          </div>
-          <input
-            type="text"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            placeholder="DELETE"
-            className="w-full h-11 px-4 rounded-2xl border-2 border-border bg-background text-base font-bold focus-visible:outline-none focus-visible:border-cinnabar/40 transition-colors"
-            autoFocus
-          />
-        </label>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onCancel}
-            disabled={busy}
-            className="h-11 rounded-full bg-foreground text-background text-sm font-extrabold tracking-tight hover:brightness-110 transition disabled:opacity-50"
-          >
-            Keep
-          </button>
-          <button
-            type="button"
-            onClick={onConfirm}
-            disabled={!matches || busy}
-            className="h-11 rounded-full bg-cinnabar text-white text-sm font-extrabold tracking-tight hover:brightness-110 transition disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {busy ? "Deleting…" : "Delete"}
-          </button>
-        </div>
+        删
       </div>
-    </div>
+      <h2 className="text-xl font-extrabold tracking-tight text-center mb-1.5">
+        删除你的账户？
+      </h2>
+      <p className="text-sm text-muted-foreground leading-relaxed text-center mb-4">
+        This is permanent. We&apos;ll erase your cloud progress, segment,
+        mistake bank, and onboarding answers. Local data on this device
+        will also be cleared.
+      </p>
+      {email && (
+        <div className="text-xs text-muted-foreground text-center mb-4 break-all">
+          <span className="opacity-75">Account: </span>
+          <span className="font-semibold text-foreground">{email}</span>
+        </div>
+      )}
+
+      <label className="block mb-4">
+        <div className="text-[11px] uppercase tracking-[0.22em] text-muted-foreground font-bold mb-2">
+          Type DELETE to confirm
+        </div>
+        <input
+          type="text"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          placeholder="DELETE"
+          className="w-full h-11 px-4 rounded-2xl border-2 border-border bg-background text-base font-bold focus-visible:outline-none focus-visible:border-cinnabar/40 transition-colors"
+          autoFocus
+        />
+      </label>
+
+      <div className="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+          className="press h-12 rounded-full bg-foreground text-background text-sm font-extrabold tracking-tight transition disabled:opacity-50"
+        >
+          Keep
+        </button>
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={!matches || busy}
+          className="press h-12 rounded-full bg-cinnabar text-white text-sm font-extrabold tracking-tight transition disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          {busy ? "Deleting…" : "Delete"}
+        </button>
+      </div>
+    </Sheet>
   );
 }
