@@ -25,7 +25,7 @@ import { startStreakHeartbeat } from "@/lib/notifications";
  * mounted in layout.tsx — they each have their own "hide on these routes"
  * check. This shell just handles the bits that need pathname-aware wrapping.
  */
-const MARKETING_PATHS = new Set(["/", "/login", "/privacy", "/terms"]);
+const MARKETING_PATHS = new Set(["/", "/welcome", "/login", "/privacy", "/terms"]);
 
 // Routes that take the entire screen for an immersive flow. We strip
 // the mobile header (account chip + sync strip + hamburger) on these so
