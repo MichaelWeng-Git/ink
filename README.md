@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Ink
 
-## Getting Started
+A playful Chinese-learning app — HSK 1–9 lessons, handwriting practice, daily challenges, multiplayer rooms, card duels and an AI tutor, Mò Mò.
 
-First, run the development server:
+## Features
+
+- **HSK paths** — nine levels of lessons with a placement test and a mistake notebook
+- **Writing practice** — stroke-order drills (Hanzi Writer) and handwriting photo scoring
+- **Daily challenge** — 60-second speed run with seasons, medals, streak calendar and leaderboard
+- **Multiplayer rooms** — 6-digit room codes, lobby → game → results
+- **Duel** — card battles against a ranked bot
+- **Mò Mò** — AI chat tutor with text-to-speech
+- **Reading** — scenarios, short stories and simplified news
+- **PWA** — installable, works well on mobile
+
+## Stack
+
+- **Next.js 16** (App Router, React 19) + **Tailwind v4**
+- **Supabase** — rooms, handwriting scoring, cross-device sync, TTS cache
+- **Anthropic / OpenAI** — Mò Mò chat, Whisper, TTS
+- Progress is stored in `localStorage` first; Supabase is optional
+
+## Local development
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The app runs without any keys; handwriting upload, AI chat, AI TTS and sync show a "not configured" message until you add them to `.env.local`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Used for |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client-side Supabase |
+| `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase |
+| `ANTHROPIC_API_KEY` | Mò Mò chat |
+| `OPENAI_API_KEY` | Whisper + TTS |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Google sign-in |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Database setup: [supabase/SETUP.md](supabase/SETUP.md).
 
-## Learn More
+## Docs
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [ARCHITECTURE.md](ARCHITECTURE.md) — every route, data key and system
+- [DEPLOY.md](DEPLOY.md) — deploying to Vercel
